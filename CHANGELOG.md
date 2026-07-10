@@ -5,6 +5,10 @@ When adding entries, please treat them as if they could end up in a release any 
 
 Thank you!
 
+# 0.18.61
+
+* json: Fix `ClassCastException` when encoding a non-empty `Document.DArray` whose `ArraySeq` is backed by an `Object[]` rather than a `Document[]`. Such arrays come from ordinary collection operations without a `ClassTag[Document]` in scope, e.g. `.map`, `.updated` or `:+` on the `DArray` returned by `Json.readDocument`. The fix for [#1158](https://github.com/disneystreaming/smithy4s/issues/1158) only covered empty arrays. Backport of [#1981](https://github.com/disneystreaming/smithy4s/pull/1981).
+
 # 0.18.60
 
 * dynamic: Add `DynamicSchemaIndex.loadModel(model, applySchemaRefinements: Boolean)` overload. When `applySchemaRefinements = true`, constraint traits (`@length`, `@range`, `@pattern`, ...) are reified into schema refinements instead of being kept just as hints, matching the behaviour of codegen-produced schemas. Backport of [#1991](https://github.com/disneystreaming/smithy4s/pull/1991).
