@@ -50,7 +50,13 @@ private[codegen] object CodegenImpl { self =>
     val (scalaFiles, smithyResources) = if (!args.skipScala) {
       val originalNamespaces =
         CodegenImpl.filteredNamespaces(model, args.allowedNS, args.excludedNS)
-      val codegenResult = CodegenImpl.generate(model, originalNamespaces)
+      val codegenResult = CodegenImpl.generate(
+        model,
+        originalNamespaces,
+        args.targetScalaVersion.getOrElse(
+          _root_.smithy4s.codegen.BuildInfo.scalaBinaryVersion
+        )
+      )
       val scalaFiles = codegenResult.map { case (relPath, result) =>
         val fileName = result.name + ".scala"
         val scalaFile = (args.output / relPath / fileName)
@@ -255,10 +261,12 @@ private[codegen] object CodegenImpl { self =>
 
   private[internals] def generate(
       model: Model,
-      namespaces: List[String]
+      namespaces: List[String],
+      targetScalaVersion: String =
+        _root_.smithy4s.codegen.BuildInfo.scalaBinaryVersion
   ): List[(os.RelPath, Renderer.Result)] =
     namespaces.flatMap { ns =>
-      val cu = SmithyToIR(model, ns)
+      val cu = SmithyToIR(model, ns, targetScalaVersion)
       val amended = CollisionAvoidance(cu)
       Renderer(amended).map { result =>
         val relPath =

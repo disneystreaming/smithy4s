@@ -44,39 +44,47 @@ private[internals] object ToLine {
   implicit val uuidToLine: ToLine[UUID] = i => Line(i.toString)
 
   implicit val stringToLine: ToLine[String] = s => Line(s)
-  implicit val typeToLine: ToLine[Type] = new ToLine[Type] {
-    override def render(a: Type): Line = typeToNameRef(a).toLine
+  def typeToLineWithSeqMap(seqMapTpe: NameRef): ToLine[Type] =
+    new ToLine[Type] {
+      override def render(a: Type): Line = typeToNameRef(a).toLine
 
-    private def typeToNameRef(tpe: Type): NameRef = tpe match {
-      case Type.Collection(collectionType, member, _) =>
-        val inner = typeToNameRef(member)
-        val col = collectionType.tpe
-        col.copy(typeParams = List(inner))
-      case Type.Map(mapType, key, _, value, _) =>
-        val keyTpe = typeToNameRef(key)
-        val valueTpe = typeToNameRef(value)
-        mapType.tpe.copy(typeParams = List(keyTpe, valueTpe))
-      case Type.Alias(
-            ns,
-            name,
-            Type.PrimitiveType(_) | _: Type.ExternalType,
-            false
-          ) =>
-        NameRef(ns, name)
-      case Type.Alias(_, _, aliased, _) =>
-        typeToNameRef(aliased)
-      case Type.ValidatedAlias(ns, name, _) =>
-        NameRef(ns, name)
-      case Type.Ref(namespace, name) => NameRef(namespace, name)
-      case Type.PrimitiveType(prim)  => primitiveLine(prim)
-      case e: Type.ExternalType =>
-        NameRef(e.fullyQualifiedName, e.typeParameters.map(typeToNameRef))
-      case Type.Nullable(underlying) =>
-        NameRef("smithy4s", "Nullable").copy(typeParams =
-          List(typeToNameRef(underlying))
-        )
+      private def typeToNameRef(tpe: Type): NameRef = tpe match {
+        case Type.Collection(collectionType, member, _) =>
+          val inner = typeToNameRef(member)
+          val col = collectionType.tpe
+          col.copy(typeParams = List(inner))
+        case Type.Map(mapType, key, _, value, _) =>
+          val keyTpe = typeToNameRef(key)
+          val valueTpe = typeToNameRef(value)
+          val concreteMapType =
+            if (mapType == MapType.SeqMap) seqMapTpe else mapType.tpe
+          concreteMapType.copy(typeParams = List(keyTpe, valueTpe))
+        case Type.Alias(
+              ns,
+              name,
+              Type.PrimitiveType(_) | _: Type.ExternalType,
+              false
+            ) =>
+          NameRef(ns, name)
+        case Type.Alias(_, _, aliased, _) =>
+          typeToNameRef(aliased)
+        case Type.ValidatedAlias(ns, name, _) =>
+          NameRef(ns, name)
+        case Type.Ref(namespace, name) => NameRef(namespace, name)
+        case Type.PrimitiveType(prim)  => primitiveLine(prim)
+        case e: Type.ExternalType =>
+          NameRef(e.fullyQualifiedName, e.typeParameters.map(typeToNameRef))
+        case Type.Nullable(underlying) =>
+          NameRef("smithy4s", "Nullable").copy(typeParams =
+            List(typeToNameRef(underlying))
+          )
+      }
     }
-  }
+
+  implicit val typeToLine: ToLine[Type] =
+    typeToLineWithSeqMap(
+      MapType.seqMapRef(_root_.smithy4s.codegen.BuildInfo.scalaBinaryVersion)
+    )
 
   private def primitiveLine(p: Primitive): NameRef = {
     def scalaP(name: String) = NameRef("scala", name)
