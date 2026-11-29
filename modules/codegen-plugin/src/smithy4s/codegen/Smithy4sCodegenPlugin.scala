@@ -517,7 +517,8 @@ object Smithy4sCodegenPlugin extends AutoPlugin {
       transformers = transforms,
       localJars = localJars,
       smithyBuild = smithyBuildValue,
-      allowDefaultRepositories = allowDefaultRepos
+      allowDefaultRepositories = allowDefaultRepos,
+      targetScalaVersion = Some((conf / scalaVersion).value)
     )
 
     val cacheStoreFactory = s.cacheStoreFactory.sub(scalaVersion.value)

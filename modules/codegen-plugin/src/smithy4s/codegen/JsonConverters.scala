@@ -68,7 +68,7 @@ private[smithy4s] object JsonConverters {
     )
 
   // format: off
-  type GenTarget = List[PathRef] :*: os.Path :*: os.Path :*: Set[FileType] :*: Boolean:*: Option[Set[String]] :*: Option[Set[String]] :*: List[String] :*: List[String] :*: List[String] :*: List[PathRef] :*: Option[PathRef] :*: Boolean :*: LNil
+  type GenTarget = List[PathRef] :*: os.Path :*: os.Path :*: Set[FileType] :*: Boolean:*: Option[Set[String]] :*: Option[Set[String]] :*: List[String] :*: List[String] :*: List[String] :*: List[PathRef] :*: Option[PathRef] :*: Boolean :*: Option[String] :*: LNil
   // format: on
 
   // `output` and `resourceOutput` are intentionally serialized as paths
@@ -90,6 +90,7 @@ private[smithy4s] object JsonConverters {
           ("localJars", ca.localJars.map(PathRef(_))) :*:
           ("smithyBuild", ca.smithyBuild.map(PathRef(_))) :*:
           ("allowDefaultRepositories", ca.allowDefaultRepositories) :*:
+          ("targetScalaVersion", ca.targetScalaVersion) :*:
           LNil
       },
       {
@@ -105,7 +106,8 @@ private[smithy4s] object JsonConverters {
             (_, transformers) :*:
             (_, localJars) :*:
             (_, smithyBuild) :*:
-            (_, allowDefaultRepositories) :*: LNil =>
+            (_, allowDefaultRepositories) :*:
+            (_, targetScalaVersion) :*: LNil =>
           CodegenArgs(
             specs.map(_.underlying),
             output,
@@ -119,7 +121,8 @@ private[smithy4s] object JsonConverters {
             transformers,
             localJars.map(_.underlying),
             smithyBuild.map(_.underlying),
-            allowDefaultRepositories
+            allowDefaultRepositories,
+            targetScalaVersion
           )
       }
     )
