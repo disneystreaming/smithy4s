@@ -1536,9 +1536,9 @@ private[internals] class Renderer(compilationUnit: CompilationUnit) { self =>
           values.map(_.name)
         ),
         if (isOpen) {
-          line"implicit val schema: $Schema_[$name] = $enumSchemaMethod(values, $$unknown).withId(id).addHints(hints)"
+          line"implicit val schema: $Schema_[$name] = $enumSchemaMethod(values, $$unknown).withId(id).addHints(hints)${renderConstraintValidation(hints)}"
         } else {
-          line"implicit val schema: $Schema_[$name] = $enumSchemaMethod(values).withId(id).addHints(hints)"
+          line"implicit val schema: $Schema_[$name] = $enumSchemaMethod(values).withId(id).addHints(hints)${renderConstraintValidation(hints)}"
         },
         renderTypeclasses(hints, name)
       )
