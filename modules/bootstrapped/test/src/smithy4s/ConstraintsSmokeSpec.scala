@@ -75,14 +75,17 @@ class ConstraintsSmokeSpec extends FunSuite {
     })
   }
 
-  test("open enum shape constraints are enforced when decoding unknown values") {
+  test(
+    "open enum shape constraints are enforced when decoding unknown values"
+  ) {
     val stringDecoder = Document.Decoder.fromSchema(
       OpenShapeConstrainedLetters.schema
     )
     assert(stringDecoder.decode(Document.fromString("A")).isLeft)
     assert(stringDecoder.decode(Document.fromString("AB")).isRight)
 
-    val intDecoder = Document.Decoder.fromSchema(OpenShapeConstrainedCard.schema)
+    val intDecoder =
+      Document.Decoder.fromSchema(OpenShapeConstrainedCard.schema)
     assert(intDecoder.decode(Document.fromInt(1)).isLeft)
     assert(intDecoder.decode(Document.fromInt(3)).isRight)
   }

@@ -294,7 +294,9 @@ final class RendererSpec extends munit.ScalaCheckSuite {
     )
   }
 
-  test("constraint traits applied to enum shapes should be rendered as validations") {
+  test(
+    "constraint traits applied to enum shapes should be rendered as validations"
+  ) {
     val smithy = """
                    |$version: "2.0"
                    |
@@ -319,10 +321,18 @@ final class RendererSpec extends munit.ScalaCheckSuite {
 
     val contents = generateScalaCode(smithy).values
     val stringEnum = contents
-      .find(_.contains("object ConstrainedLetters extends Enumeration[ConstrainedLetters]"))
+      .find(
+        _.contains(
+          "object ConstrainedLetters extends Enumeration[ConstrainedLetters]"
+        )
+      )
       .getOrElse(fail("No generated scala file contains ConstrainedLetters"))
     val intEnum = contents
-      .find(_.contains("object ConstrainedCard extends Enumeration[ConstrainedCard]"))
+      .find(
+        _.contains(
+          "object ConstrainedCard extends Enumeration[ConstrainedCard]"
+        )
+      )
       .getOrElse(fail("No generated scala file contains ConstrainedCard"))
 
     val stringSchema =
