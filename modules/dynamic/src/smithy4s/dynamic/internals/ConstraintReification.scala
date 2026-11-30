@@ -100,8 +100,8 @@ private[dynamic] object ConstraintReification extends (Schema ~> Schema) {
               PLocalTime | PDuration | POffsetDateTime =>
             schema
         }
-      case e: EnumerationSchema[a] =>
-        reifyEnum(e).asInstanceOf[Schema[A]]
+      case e: EnumerationSchema[A] =>
+        reifyEnum(e)
       case c @ CollectionSchema(_, _, _, _) => collection(c)
       case m: MapSchema[c, k, v] =>
         m.reifyHint(
