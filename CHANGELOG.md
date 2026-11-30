@@ -6,6 +6,7 @@ When adding entries, please treat them as if they could end up in a release any 
 Thank you!
 
 # 0.19.14
+- codegen: Render constraint traits applied directly to enum shapes as schema validations, fixing [#1825](https://github.com/disneystreaming/smithy4s/issues/1825). Dynamic schemas apply the same validations, including for open enum unknown values.
 - Bump http4s to 0.23.39, which fixes published security advisories in Ember and the client middleware, in [#2028](https://github.com/disneystreaming/smithy4s/pull/2028).
 - codegen: OpenAPI specs are no longer generated for namespaces that an upstream module already generated code for, like the Scala code for them, in [#2013](https://github.com/disneystreaming/smithy4s/pull/2013). The upstream jar already contains these specs, so downstream modules shipped copies of specs they don't own ([#2011](https://github.com/disneystreaming/smithy4s/issues/2011)). This changes what downstream modules generate: one that relied on getting an upstream service's spec can depend on the upstream jar instead.
 - sbt: Add a `smithy4sGenerateOpenApiSpecs` setting to turn off OpenAPI spec generation, e.g. for a project that only needs a client, mirroring the Mill plugin's `generateOpenApiSpecs` ([#1853](https://github.com/disneystreaming/smithy4s/issues/1853)), in [#2012](https://github.com/disneystreaming/smithy4s/pull/2012).
