@@ -294,6 +294,47 @@ final class RendererSpec extends munit.ScalaCheckSuite {
     )
   }
 
+  test("constraint traits applied to enum shapes should be rendered as validations") {
+    val smithy = """
+                   |$version: "2.0"
+                   |
+                   |namespace smithy4s
+                   |
+                   |@length(min: 2)
+                   |@pattern("^[A-Z]+$")
+                   |enum ConstrainedLetters {
+                   |  AA
+                   |  BB
+                   |}
+                   |
+                   |@range(min: 2, max: 10)
+                   |intEnum ConstrainedCard {
+                   |  @enumValue(2)
+                   |  TWO
+                   |
+                   |  @enumValue(3)
+                   |  THREE
+                   |}
+                   |""".stripMargin
+
+    val contents = generateScalaCode(smithy).values
+    val stringEnum = contents
+      .find(_.contains("object ConstrainedLetters extends Enumeration[ConstrainedLetters]"))
+      .getOrElse(fail("No generated scala file contains ConstrainedLetters"))
+    val intEnum = contents
+      .find(_.contains("object ConstrainedCard extends Enumeration[ConstrainedCard]"))
+      .getOrElse(fail("No generated scala file contains ConstrainedCard"))
+
+    val stringSchema =
+      "implicit val schema: Schema[ConstrainedLetters] = stringEnumeration(values).withId(id).addHints(hints)"
+    assert(stringEnum.contains(stringSchema + ".validated(smithy.api.Length("))
+    assert(stringEnum.contains(".validated(smithy.api.Pattern("))
+
+    val intSchema =
+      "implicit val schema: Schema[ConstrainedCard] = intEnumeration(values).withId(id).addHints(hints)"
+    assert(intEnum.contains(intSchema + ".validated(smithy.api.Range("))
+  }
+
   test("structure must generate final case class") {
     val smithy =
       """
