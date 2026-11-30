@@ -17,6 +17,7 @@
 package smithy4s.dynamic.internals
 
 import smithy4s.RefinementProvider
+import smithy4s.schema.EnumTag
 import smithy4s.schema.Primitive._
 import smithy4s.schema.Schema
 import smithy4s.schema.Schema._
@@ -50,6 +51,18 @@ private[dynamic] object ConstraintReification extends (Schema ~> Schema) {
     schema.reifyHint(
       RefinementProvider.lengthConstraint[C[B]](schema.tag.iterator(_).size)
     )
+
+  private def reifyEnum[A](schema: Schema.EnumerationSchema[A]): Schema[A] =
+    schema.tag match {
+      case EnumTag.StringEnum(value, _) =>
+        schema
+          .reifyHint(
+            RefinementProvider.lengthConstraint[A](value(_).length)
+          )
+          .reifyHint(RefinementProvider.patternConstraint[A](value(_)))
+      case EnumTag.IntEnum(value, _) =>
+        schema.reifyHint(RefinementProvider.rangeConstraint[A, Int](value(_)))
+    }
 
   def apply[A](schema: Schema[A]): Schema[A] =
     schema match {
@@ -87,20 +100,8 @@ private[dynamic] object ConstraintReification extends (Schema ~> Schema) {
               PLocalTime | PDuration | POffsetDateTime =>
             schema
         }
-      case e: EnumerationSchema[_] =>
-        val byValue = e.values.map(v => v.value -> v).toMap
-        schema
-          .reifyHint(
-            RefinementProvider.lengthConstraint[A](
-              byValue(_).stringValue.length
-            )
-          )
-          .reifyHint(
-            RefinementProvider.rangeConstraint[A, Int](byValue(_).intValue)
-          )
-          .reifyHint(
-            RefinementProvider.patternConstraint[A](byValue(_).stringValue)
-          )
+      case e: EnumerationSchema[a] =>
+        reifyEnum(e).asInstanceOf[Schema[A]]
       case c @ CollectionSchema(_, _, _, _) => collection(c)
       case m: MapSchema[c, k, v] =>
         m.reifyHint(
