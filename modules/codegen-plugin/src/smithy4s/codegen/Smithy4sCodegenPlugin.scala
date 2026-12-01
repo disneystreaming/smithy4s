@@ -17,7 +17,6 @@
 package smithy4s.codegen
 
 import sbt.Keys._
-import sbt.util.CacheImplicits._
 import sbt.{fileJsonFormatter => _, _}
 import sbtcompat.{PluginCompat => SbtCompat}
 import SbtCompat.{toFiles, parseModuleIDStrAttribute}
@@ -26,7 +25,6 @@ import scala.util.Success
 import scala.util.Try
 
 import Compat._
-import JsonConverters._
 
 object Smithy4sCodegenPlugin extends AutoPlugin {
   override def requires = plugins.JvmPlugin
@@ -34,7 +32,6 @@ object Smithy4sCodegenPlugin extends AutoPlugin {
   object autoImport {
     val AWS = smithy4s.codegen.AwsSpecs
 
-    @transient
     val smithy4sCodegen =
       taskKey[Seq[File]](
         "Generate .scala and other files from smithy specs (.smithy or .json files)"
@@ -137,7 +134,6 @@ object Smithy4sCodegenPlugin extends AutoPlugin {
         ).mkString(" ")
       )
 
-    @transient
     val smithyBuild = taskKey[Option[File]](
       "smithy-build.json to use for reading build configuration"
     )
@@ -152,7 +148,6 @@ object Smithy4sCodegenPlugin extends AutoPlugin {
         "Boolean value to indicate whether or not to generate optics"
       )
 
-    @transient
     val smithy4sGeneratedSmithyFiles =
       taskKey[Seq[File]](
         "Generated smithy files"
@@ -307,34 +302,7 @@ object Smithy4sCodegenPlugin extends AutoPlugin {
       (config / sourceManaged).value / "smithy" / "generated-metadata.smithy"
     },
     config / smithy4sGeneratedSmithyFiles := Def.uncached {
-      val cacheFactory =
-        (config / streams).value.cacheStoreFactory.sub(scalaVersion.value)
-      val cached = Tracked.inputChanged[(String, Boolean), Seq[File]](
-        cacheFactory.make("smithy4sGeneratedSmithyFilesInput")
-      ) { case (changed, (wildcardArg, shouldGenerateOptics)) =>
-        val lastOutput = Tracked.lastOutput[Boolean, Seq[File]](
-          cacheFactory.make("smithy4sGeneratedSmithyFilesOutput")
-        ) { case (changed, prevResult) =>
-          if (changed || prevResult.isEmpty) {
-            val file =
-              (config / smithy4sGeneratedSmithyMetadataFile).value
-            IO.write(
-              file,
-              s"""$$version: "2"
-                 |metadata smithy4sWildcardArgument = "$wildcardArg"
-                 |metadata smithy4sRenderOptics = $shouldGenerateOptics
-                 |""".stripMargin
-            )
-            Seq(file)
-          } else {
-            prevResult.get
-          }
-        }
-        lastOutput(changed)
-      }
-      val wildcardArg = (config / smithy4sWildcardArgument).value
-      val generateOptics = (config / smithy4sRenderOptics).value
-      cached((wildcardArg, generateOptics))
+      CodegenTask.generatedSmithyFiles(config).value
     },
     config / sourceGenerators += (config / smithy4sCodegen).map(
       _.filter(_.ext == "scala")
@@ -449,84 +417,6 @@ object Smithy4sCodegenPlugin extends AutoPlugin {
       }
   }
 
-  def cachedSmithyCodegen(conf: Configuration) = Def.task {
-    val inputDirs = Option((conf / smithy4sInputDirs).value).getOrElse(Seq())
-    val generatedFiles = (conf / smithy4sGeneratedSmithyFiles).value
-    val inputFiles =
-      (inputDirs ++ generatedFiles)
-        .filter(_.exists())
-        .toList
-    val outputPath = (conf / smithy4sOutputDir).value
-    val resourceOutputPath = (conf / smithy4sResourceDir).value
-    val allowedNamespaces =
-      (conf / smithy4sAllowedNamespaces).?.value.map(_.toSet)
-    val excludedNamespaces =
-      (conf / smithy4sExcludedNamespaces).?.value.map(_.toSet)
-    val localJars =
-      (conf / smithy4sAllDependenciesAsJars).value.toList.sorted
-        .map(p => os.Path(p))
-    val res =
-      (conf / resolvers).value.toList.collect { case m: MavenRepository =>
-        m.root
-      }
-    val allowDefaultRepos = (conf / smithy4sAllowDefaultRepositories).value
-    val transforms = (conf / smithy4sModelTransformers).value
-    val s = (conf / streams).value
-    val skipResources: Set[FileType] =
-      if ((conf / smithy4sSmithyLibrary).value) Set.empty
-      else Set(FileType.Resource)
-
-    val skipSet = skipResources
-
-    val filePaths = inputFiles.map(_.getAbsolutePath())
-
-    val specs = filePaths.sorted.map(p => os.Path(p)).toList
-
-    val smithyBuildValue = (conf / smithyBuild).value.map(os.Path(_))
-
-    val codegenArgs = CodegenArgs(
-      specs,
-      output = os.Path(outputPath),
-      resourceOutput = os.Path(resourceOutputPath),
-      skip = skipSet,
-      discoverModels = false,
-      allowedNS = allowedNamespaces,
-      excludedNS = excludedNamespaces,
-      repositories = res,
-      dependencies = List.empty,
-      transformers = transforms,
-      localJars = localJars,
-      smithyBuild = smithyBuildValue,
-      allowDefaultRepositories = allowDefaultRepos
-    )
-
-    val cacheStoreFactory = s.cacheStoreFactory.sub(scalaVersion.value)
-    val cached =
-      CachedTask.inputChanged[CodegenArgs, Seq[File]](
-        cacheStoreFactory.make("input"),
-        s.log
-      ) {
-        Function.untupled {
-          Tracked.lastOutput[(Boolean, CodegenArgs), Seq[File]](
-            cacheStoreFactory.make("output")
-          ) { case ((inputChanged, args), outputs) =>
-            if (inputChanged || outputs.isEmpty) {
-              s.log.debug(s"[smithy4s] Input changed: $inputChanged")
-              s.log.debug(s"[smithy4s] Outputs empty: ${outputs.isEmpty}")
-              s.log.debug("[smithy4s] Sources will be regenerated")
-              val resPaths = smithy4s.codegen.Codegen
-                .generateToDisk(args)
-                .toList
-              resPaths.map(path => new File(path.toString))
-            } else {
-              s.log.debug("[smithy4s] Using cached version of outputs")
-              outputs.getOrElse(Seq.empty)
-            }
-          }
-        }
-      }
-
-    cached(codegenArgs)
-  }
+  def cachedSmithyCodegen(conf: Configuration) = CodegenTask.codegen(conf)
 
 }
