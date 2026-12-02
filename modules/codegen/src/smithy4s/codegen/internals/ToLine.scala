@@ -44,7 +44,10 @@ private[internals] object ToLine {
   implicit val uuidToLine: ToLine[UUID] = i => Line(i.toString)
 
   implicit val stringToLine: ToLine[String] = s => Line(s)
-  def typeToLineWithSeqMap(seqMapTpe: NameRef): ToLine[Type] =
+  def typeToLine(targetScalaVersion: String): ToLine[Type] =
+    typeToLineWithSeqMap(MapType.seqMapRef(targetScalaVersion))
+
+  private def typeToLineWithSeqMap(seqMapTpe: NameRef): ToLine[Type] =
     new ToLine[Type] {
       override def render(a: Type): Line = typeToNameRef(a).toLine
 
@@ -80,11 +83,6 @@ private[internals] object ToLine {
           )
       }
     }
-
-  implicit val typeToLine: ToLine[Type] =
-    typeToLineWithSeqMap(
-      MapType.seqMapRef(_root_.smithy4s.codegen.BuildInfo.scalaBinaryVersion)
-    )
 
   private def primitiveLine(p: Primitive): NameRef = {
     def scalaP(name: String) = NameRef("scala", name)
@@ -163,13 +161,14 @@ private[internals] case class Line(segments: Chain[LineSegment]) {
 private[internals] object Line {
   import LineSyntax._
 
-  def fieldType(field: Field) = field.modifier.typeMod match {
-    case Field.TypeModification.OptionNullable =>
-      Line.optional(Line.nullable(line"${field.tpe}"))
-    case Field.TypeModification.Option   => Line.optional(line"${field.tpe}")
-    case Field.TypeModification.Nullable => Line.nullable(line"${field.tpe}")
-    case Field.TypeModification.None     => line"${field.tpe}"
-  }
+  def fieldType(field: Field)(implicit typeToLine: ToLine[Type]) =
+    field.modifier.typeMod match {
+      case Field.TypeModification.OptionNullable =>
+        Line.optional(Line.nullable(line"${field.tpe}"))
+      case Field.TypeModification.Option   => Line.optional(line"${field.tpe}")
+      case Field.TypeModification.Nullable => Line.nullable(line"${field.tpe}")
+      case Field.TypeModification.None     => line"${field.tpe}"
+    }
 
   private def optional(line: Line): Line = {
     NameRef("scala.Option").toLine + Literal("[") + line + Literal("]")

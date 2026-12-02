@@ -262,8 +262,7 @@ private[codegen] object CodegenImpl { self =>
   private[internals] def generate(
       model: Model,
       namespaces: List[String],
-      targetScalaVersion: String =
-        _root_.smithy4s.codegen.BuildInfo.scalaBinaryVersion
+      targetScalaVersion: String
   ): List[(os.RelPath, Renderer.Result)] =
     namespaces.flatMap { ns =>
       val cu = SmithyToIR(model, ns, targetScalaVersion)

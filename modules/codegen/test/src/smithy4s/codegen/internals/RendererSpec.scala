@@ -165,6 +165,35 @@ final class RendererSpec extends munit.ScalaCheckSuite {
     )
   }
 
+  test("preserveKeyOrder structure fields use the target collection type") {
+    val smithy =
+      """
+        |$version: "2"
+        |
+        |namespace repro
+        |
+        |use alloy#preserveKeyOrder
+        |
+        |@preserveKeyOrder
+        |map Ordered {
+        |  key: String
+        |  value: String
+        |}
+        |
+        |structure UsesOrdered {
+        |  ordered: Ordered
+        |}
+        |""".stripMargin
+
+    val scala2 =
+      generateScalaCodeForTarget("2.12.21", smithy)("repro.UsesOrdered")
+    val scala3 =
+      generateScalaCodeForTarget("3.3.6", smithy)("repro.UsesOrdered")
+
+    assert(scala2.contains("ordered: Option[ListMap[String, String]]"))
+    assert(scala3.contains("ordered: Option[SeqMap[String, String]]"))
+  }
+
   test("enum trait hints should be preserved") {
     val smithy = s"""
                     |$$version: "2.0"

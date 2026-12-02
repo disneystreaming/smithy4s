@@ -172,7 +172,7 @@ private[internals] class Renderer(compilationUnit: CompilationUnit) { self =>
   // SeqMap is target-independent in the IR; its concrete Scala type is not.
   private val seqMapTpe = MapType.seqMapRef(compilationUnit.targetScalaVersion)
   private implicit val targetAwareTypeToLine: ToLine[Type] =
-    ToLine.typeToLineWithSeqMap(seqMapTpe)
+    ToLine.typeToLine(compilationUnit.targetScalaVersion)
 
   val names = new CollisionAvoidance.Names()
   import compilationUnit.namespace
