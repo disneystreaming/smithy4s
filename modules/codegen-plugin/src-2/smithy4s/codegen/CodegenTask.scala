@@ -77,7 +77,8 @@ private[codegen] object CodegenTask {
       transformers = transforms,
       localJars = localJars,
       smithyBuild = smithyBuildValue,
-      allowDefaultRepositories = allowDefaultRepos
+      allowDefaultRepositories = allowDefaultRepos,
+      targetScalaVersion = Some((conf / scalaVersion).value)
     )
 
     val cacheStoreFactory = s.cacheStoreFactory.sub(scalaVersion.value)

@@ -4,12 +4,14 @@
 
 $ exists target/**/src_managed/main/smithy/generated-metadata.smithy
 $ exists target/**/smithy4s/smithy4s/example/Simple.scala
+$ exists target/**/smithy4s/smithy4s/example/Ordered.scala
 
 > ++ 3
 > compile
 
 $ exists target/**/src_managed/main/smithy/generated-metadata.smithy
 $ exists target/**/smithy4s/smithy4s/example/Simple.scala
+$ exists target/**/smithy4s/smithy4s/example/Ordered.scala
 
 # switch back to Scala 2.13 and compile again; codegen should not happen a second time
 > ++ 2.13

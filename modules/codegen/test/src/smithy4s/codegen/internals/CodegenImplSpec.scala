@@ -79,7 +79,11 @@ final class CodegenImplSpec extends munit.FunSuite {
     def generateScalaCode(model: Model): Map[String, String] = {
       val namespaces = CodegenImpl.filteredNamespaces(model, None, None)
       CodegenImpl
-        .generate(model, namespaces)
+        .generate(
+          model,
+          namespaces,
+          smithy4s.codegen.BuildInfo.scalaBinaryVersion
+        )
         .map { case (_, result) =>
           s"${result.namespace}.${result.name}" -> result.content
         }
@@ -277,7 +281,8 @@ final class CodegenImplSpec extends munit.FunSuite {
     val generatedNamespaces = CodegenImpl
       .generate(
         model,
-        CodegenImpl.filteredNamespaces(model, allowedNS, excludedNS)
+        CodegenImpl.filteredNamespaces(model, allowedNS, excludedNS),
+        smithy4s.codegen.BuildInfo.scalaBinaryVersion
       )
       .map { case (_, result) => result.namespace }
       .toSet

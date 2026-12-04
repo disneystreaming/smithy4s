@@ -61,7 +61,9 @@ private[codegen] object CodegenTask {
       transformers = (conf / smithy4sModelTransformers).value,
       localJars = localJars,
       smithyBuild = (conf / smithyBuild).value.map(os.Path(_)),
-      allowDefaultRepositories = (conf / smithy4sAllowDefaultRepositories).value
+      allowDefaultRepositories =
+        (conf / smithy4sAllowDefaultRepositories).value,
+      targetScalaVersion = Some((conf / scalaVersion).value)
     )
   }
 
