@@ -27,7 +27,12 @@ import Type.ExternalType
 import LineSegment._
 
 private[internals] object CollisionAvoidance {
-  def apply(compilationUnit: CompilationUnit): CompilationUnit = {
+  def apply(
+      compilationUnit: CompilationUnit,
+      packageObjectNamespaces: Set[String] = Set.empty
+  ): CompilationUnit = {
+    implicit val typeNameProtection: TypeNameProtection =
+      TypeNameProtection(compilationUnit.namespace, packageObjectNamespaces)
 
     val declarations = compilationUnit.declarations.map {
       case Service(serviceId, name, ops, hints, version) =>
@@ -59,7 +64,7 @@ private[internals] object CollisionAvoidance {
         }
         Service(
           serviceId,
-          protectKeyword(name.capitalize),
+          protectLocalTypeName(name),
           newOps,
           hints.map(modHint),
           version
@@ -69,19 +74,20 @@ private[internals] object CollisionAvoidance {
       case Union(shapeId, name, alts, mixins, recursive, hints) =>
         Union(
           shapeId,
-          protectKeyword(name.capitalize),
+          protectLocalTypeName(name),
           alts.map(modAlt),
           mixins.map(modType),
           recursive,
           hints.map(modHint)
         )
       case TypeAlias(shapeId, name, tpe, isUnwrapped, rec, hints) =>
-        val protectedName = protectKeyword(name.capitalize)
-        // If we had to amend the type
-        val unwrapped = isUnwrapped | (protectedName != name.capitalize)
+        val keywordProtectedName = protectKeyword(name.capitalize)
+        val protectedName = protectLocalTypeName(name)
+        // If we had to amend the type because of a keyword
+        val unwrapped = isUnwrapped | (keywordProtectedName != name.capitalize)
         TypeAlias(
           shapeId,
-          protectKeyword(name.capitalize),
+          protectedName,
           modType(tpe),
           unwrapped,
           rec,
@@ -90,7 +96,7 @@ private[internals] object CollisionAvoidance {
       case ValidatedTypeAlias(shapeId, name, tpe, recursive, hints) =>
         ValidatedTypeAlias(
           shapeId,
-          protectKeyword(name.capitalize),
+          protectLocalTypeName(name),
           modType(tpe),
           recursive,
           hints.map(modHint)
@@ -108,7 +114,7 @@ private[internals] object CollisionAvoidance {
         }
         Enumeration(
           shapeId,
-          protectKeyword(name.capitalize),
+          protectLocalTypeName(name),
           tag,
           newValues,
           hints.map(modHint)
@@ -117,7 +123,9 @@ private[internals] object CollisionAvoidance {
     compilationUnit.copy(declarations = declarations)
   }
 
-  private def modType(tpe: Type): Type = tpe match {
+  private def modType(tpe: Type)(implicit
+      protection: TypeNameProtection
+  ): Type = tpe match {
     case Type.Collection(collectionType, member, memberHints) =>
       Type.Collection(
         collectionType = collectionType,
@@ -133,13 +141,14 @@ private[internals] object CollisionAvoidance {
         valueHints = valueHints.map(modHint(_))
       )
     case Type.Ref(namespace, name) =>
-      Type.Ref(namespace, protectKeyword(name.capitalize))
+      Type.Ref(namespace, protectTypeName(namespace, name))
     case Alias(namespace, name, tpe, isUnwrapped) =>
-      val protectedName = protectKeyword(name.capitalize)
-      val unwrapped = isUnwrapped | (protectedName != name.capitalize)
-      Alias(namespace, protectKeyword(name.capitalize), modType(tpe), unwrapped)
+      val keywordProtectedName = protectKeyword(name.capitalize)
+      val protectedName = protectTypeName(namespace, name)
+      val unwrapped = isUnwrapped | (keywordProtectedName != name.capitalize)
+      Alias(namespace, protectedName, modType(tpe), unwrapped)
     case ValidatedAlias(namespace, name, tpe) =>
-      ValidatedAlias(namespace, protectKeyword(name.capitalize), modType(tpe))
+      ValidatedAlias(namespace, protectTypeName(namespace, name), modType(tpe))
     case PrimitiveType(prim) => PrimitiveType(prim)
     case ExternalType(name, fqn, typeParams, pFqn, under, refinementHint) =>
       ExternalType(
@@ -153,7 +162,9 @@ private[internals] object CollisionAvoidance {
     case Nullable(underlying) => Nullable(modType(underlying))
   }
 
-  private def modField(field: Field): Field = {
+  private def modField(field: Field)(implicit
+      protection: TypeNameProtection
+  ): Field = {
     Field(
       name = protectKeyword(uncapitalise(field.name)),
       realName = field.name,
@@ -164,14 +175,18 @@ private[internals] object CollisionAvoidance {
     )
   }
 
-  private def modModifier(modifier: Field.Modifier): Field.Modifier =
+  private def modModifier(modifier: Field.Modifier)(implicit
+      protection: TypeNameProtection
+  ): Field.Modifier =
     Field.Modifier(
       required = modifier.required,
       nullable = modifier.nullable,
       default = modifier.default.map(modFieldDefault)
     )
 
-  private def modFieldDefault(default: Field.Default): Field.Default =
+  private def modFieldDefault(default: Field.Default)(implicit
+      protection: TypeNameProtection
+  ): Field.Default =
     Field.Default(
       node = default.node,
       typedNode = default.typedNode.map(recursion.preprocess(modTypedNode))
@@ -179,7 +194,7 @@ private[internals] object CollisionAvoidance {
 
   private def modStreamingField(
       streamingField: StreamingField
-  ): StreamingField = {
+  )(implicit protection: TypeNameProtection): StreamingField = {
     StreamingField(
       streamingField.name,
       modType(streamingField.tpe),
@@ -187,7 +202,9 @@ private[internals] object CollisionAvoidance {
     )
   }
 
-  private def modAlt(alt: Alt): Alt = {
+  private def modAlt(alt: Alt)(implicit
+      protection: TypeNameProtection
+  ): Alt = {
     Alt(
       protectKeyword(uncapitalise(alt.name)),
       alt.name,
@@ -196,20 +213,28 @@ private[internals] object CollisionAvoidance {
     )
   }
 
-  private def modRef(ref: Type.Ref): Type.Ref =
-    Type.Ref(ref.namespace, protectKeyword(ref.name.capitalize))
+  private def modRef(ref: Type.Ref)(implicit
+      protection: TypeNameProtection
+  ): Type.Ref =
+    Type.Ref(ref.namespace, protectTypeName(ref.namespace, ref.name))
 
-  private def modNativeHint(hint: Hint.Native): Hint.Native = {
+  private def modNativeHint(hint: Hint.Native)(implicit
+      protection: TypeNameProtection
+  ): Hint.Native = {
     Hint.Native(
       hint.shapeId,
       hint.typedNode.map(recursion.preprocess(modTypedNode))
     )
   }
 
-  private def modDefaultHint(hint: Hint.Default): Hint.Default =
+  private def modDefaultHint(hint: Hint.Default)(implicit
+      protection: TypeNameProtection
+  ): Hint.Default =
     Hint.Default(recursion.preprocess(modTypedNode)(hint.typedNode))
 
-  private def modHint(hint: Hint): Hint = hint match {
+  private def modHint(hint: Hint)(implicit
+      protection: TypeNameProtection
+  ): Hint = hint match {
     case n: Hint.Native => modNativeHint(n)
     case Hint.Constraint(tr, nat) =>
       Hint.Constraint(modRef(tr), modNativeHint(nat))
@@ -217,11 +242,13 @@ private[internals] object CollisionAvoidance {
     case other            => other
   }
 
-  private def modProduct(p: Product): Product = {
+  private def modProduct(p: Product)(implicit
+      protection: TypeNameProtection
+  ): Product = {
     import p._
     Product(
       shapeId = p.shapeId,
-      name = protectKeyword(name.capitalize),
+      name = protectLocalTypeName(name),
       fields = fields.map(modField),
       mixins = mixins.map(modType),
       recursive = recursive,
@@ -230,7 +257,9 @@ private[internals] object CollisionAvoidance {
     )
   }
 
-  private def modTypedNode: TypedNode ~> TypedNode =
+  private def modTypedNode(implicit
+      protection: TypeNameProtection
+  ): TypedNode ~> TypedNode =
     new (TypedNode ~> TypedNode) {
 
       def apply[A](fa: TypedNode[A]): TypedNode[A] = fa match {
@@ -262,6 +291,41 @@ private[internals] object CollisionAvoidance {
           PrimitiveTN(prim, value)
       }
     }
+
+  private[internals] def generatesPackageObject(
+      compilationUnit: CompilationUnit
+  ): Boolean =
+    compilationUnit.declarations.exists {
+      case _: Service            => true
+      case _: TypeAlias          => true
+      case _: ValidatedTypeAlias => true
+      case _                     => false
+    }
+
+  private def protectLocalTypeName(name: String)(implicit
+      protection: TypeNameProtection
+  ): String = protection.protectLocalTypeName(name)
+
+  private def protectTypeName(namespace: String, name: String)(implicit
+      protection: TypeNameProtection
+  ): String = protection.protectTypeName(namespace, name)
+
+  private final case class TypeNameProtection(
+      currentNamespace: String,
+      packageObjectNamespaces: Set[String]
+  ) {
+    def protectLocalTypeName(name: String): String =
+      protectTypeName(currentNamespace, name)
+
+    def protectTypeName(namespace: String, name: String): String = {
+      val capitalized = name.capitalize
+      if (
+        packageObjectNamespaces.contains(namespace) && capitalized
+          .equalsIgnoreCase("package")
+      ) s"_$capitalized"
+      else protectKeyword(capitalized)
+    }
+  }
 
   private[internals] def protectKeyword(str: String): String =
     if (reservedKeywords(str)) s"_$str" else str

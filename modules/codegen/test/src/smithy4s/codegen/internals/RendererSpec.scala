@@ -813,14 +813,14 @@ final class RendererSpec extends munit.ScalaCheckSuite {
     List("Package", "package").foreach { shapeName =>
       val smithy =
         s"""$$version: "2"
-          |
-          |namespace input
-          |
-          |structure $shapeName {
-          |}
-          |
-          |string Demo
-          |""".stripMargin
+           |
+           |namespace input
+           |
+           |structure $shapeName {
+           |}
+           |
+           |string Demo
+           |""".stripMargin
 
       val files = generateScalaCode(smithy)
 
@@ -843,6 +843,81 @@ final class RendererSpec extends munit.ScalaCheckSuite {
         files("input.package").contains("type Demo = input.Demo.Type")
       )
     }
+  }
+
+  test("Package shape name is preserved when no package object is generated") {
+    val smithy =
+      """$version: "2"
+        |
+        |namespace input
+        |
+        |structure Package {
+        |}
+        |""".stripMargin
+
+    val files = generateScalaCode(smithy)
+
+    assert(files.contains("input.Package"), files.keySet.toString)
+    assert(!files.contains("input._Package"), files.keySet.toString)
+  }
+
+  test("Package newtypes remain newtypes when renamed") {
+    val smithy =
+      """$version: "2"
+        |
+        |namespace input
+        |
+        |string Package
+        |
+        |structure UsesPackage {
+        |  package: Package
+        |}
+        |""".stripMargin
+
+    val files = generateScalaCode(smithy)
+
+    assert(
+      files("input._Package").contains(
+        "object _Package extends Newtype[String]"
+      )
+    )
+    assert(
+      files("input.UsesPackage")
+        .contains(
+          "final case class UsesPackage(_package: Option[_Package] = None)"
+        )
+    )
+  }
+
+  test("Package references across namespaces use collision-free names") {
+    val input =
+      """$version: "2"
+        |
+        |namespace input
+        |
+        |structure Package {
+        |}
+        |
+        |string Demo
+        |""".stripMargin
+    val other =
+      """$version: "2"
+        |
+        |namespace other
+        |
+        |use input#Package
+        |
+        |structure UsesPackage {
+        |  package: Package
+        |}
+        |""".stripMargin
+
+    val files = generateScalaCode(input, other)
+    val definition = files("other.UsesPackage")
+
+    assert(definition.contains("_Package"), definition)
+    assert(!definition.contains("input.Package"), definition)
+    assert(!definition.contains("import input.Package"), definition)
   }
 
   test("nullable fields should be rendered as smithy4s.Nullable") {
