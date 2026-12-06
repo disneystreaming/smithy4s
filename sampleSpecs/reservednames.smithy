@@ -85,11 +85,10 @@ structure reservedKeywordStructTrait {
     @required
     implicit: String
 
-    package: Packagee
+    package: Package
 }
 
-// note: can't name this Package because of #1343
-structure Packagee {
+structure Package {
     class: Integer
 }
 
