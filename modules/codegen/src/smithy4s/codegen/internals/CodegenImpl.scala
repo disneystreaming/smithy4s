@@ -261,7 +261,7 @@ private[codegen] object CodegenImpl { self =>
     val packageObjectNamespaces = compilationUnits.collect {
       case compilationUnit
           if CollisionAvoidance.generatesPackageObject(compilationUnit) =>
-        compilationUnit.namespace
+        compilationUnit.remappedNamespace
     }.toSet
 
     compilationUnits.flatMap { cu =>

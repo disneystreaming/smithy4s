@@ -32,7 +32,10 @@ private[internals] object CollisionAvoidance {
       packageObjectNamespaces: Set[String] = Set.empty
   ): CompilationUnit = {
     implicit val typeNameProtection: TypeNameProtection =
-      TypeNameProtection(compilationUnit.namespace, packageObjectNamespaces)
+      TypeNameProtection(
+        compilationUnit.remappedNamespace,
+        packageObjectNamespaces
+      )
 
     val declarations = compilationUnit.declarations.map {
       case Service(serviceId, name, ops, hints, version) =>

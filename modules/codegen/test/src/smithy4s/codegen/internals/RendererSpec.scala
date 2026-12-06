@@ -920,6 +920,33 @@ final class RendererSpec extends munit.ScalaCheckSuite {
     assert(!definition.contains("import input.Package"), definition)
   }
 
+  test("Package references are protected in reserved package namespaces") {
+    val smithy =
+      """$version: "2"
+        |
+        |namespace input.package
+        |
+        |structure Package {
+        |}
+        |
+        |string Demo
+        |
+        |structure UsesPackage {
+        |  package: Package
+        |}
+        |""".stripMargin
+
+    val files = generateScalaCode(smithy)
+
+    assert(files.contains("input._package._Package"), files.keySet.toString)
+    assert(
+      files("input._package.UsesPackage")
+        .contains(
+          "final case class UsesPackage(_package: Option[_Package] = None)"
+        )
+    )
+  }
+
   test("nullable fields should be rendered as smithy4s.Nullable") {
     val smithy =
       """

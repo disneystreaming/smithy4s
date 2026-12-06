@@ -41,9 +41,10 @@ private[internals] case class CompilationUnit(
     rendererConfig: Renderer.Config,
     packageConfig: PackageConfig
 ) {
+  val remappedNamespace: String = packageConfig.remap(rawNamespace)
+
   val namespace: String =
-    packageConfig
-      .remap(rawNamespace)
+    remappedNamespace
       .split('.')
       .map(CollisionAvoidance.protectKeyword(_))
       .mkString(".")
