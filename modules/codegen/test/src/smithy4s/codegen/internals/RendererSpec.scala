@@ -808,6 +808,43 @@ final class RendererSpec extends munit.ScalaCheckSuite {
 
   }
 
+  // regression test for https://github.com/disneystreaming/smithy4s/issues/1343
+  test("Package shapes do not collide with package objects") {
+    List("Package", "package").foreach { shapeName =>
+      val smithy =
+        s"""$$version: "2"
+          |
+          |namespace input
+          |
+          |structure $shapeName {
+          |}
+          |
+          |string Demo
+          |""".stripMargin
+
+      val files = generateScalaCode(smithy)
+
+      assert(
+        files.contains("input.package"),
+        files.keySet.toString + " should contain input.package"
+      )
+      assert(
+        files.contains("input._Package"),
+        files.keySet.toString + " should contain input._Package"
+      )
+      assertEquals(
+        files.keySet.map(_.toLowerCase).size,
+        files.keySet.size
+      )
+      assert(
+        files("input._Package").contains("final case class _Package()")
+      )
+      assert(
+        files("input.package").contains("type Demo = input.Demo.Type")
+      )
+    }
+  }
+
   test("nullable fields should be rendered as smithy4s.Nullable") {
     val smithy =
       """
