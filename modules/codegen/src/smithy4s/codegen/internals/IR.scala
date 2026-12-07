@@ -48,6 +48,15 @@ private[internals] case class CompilationUnit(
       .split('.')
       .map(CollisionAvoidance.protectKeyword(_))
       .mkString(".")
+
+  def packageObjectDeclarations: List[Decl] = declarations.filter {
+    case _: Service            => true
+    case _: TypeAlias          => true
+    case _: ValidatedTypeAlias => true
+    case _                     => false
+  }
+
+  def generatesPackageObject: Boolean = packageObjectDeclarations.nonEmpty
 }
 
 private[internals] sealed trait Decl {

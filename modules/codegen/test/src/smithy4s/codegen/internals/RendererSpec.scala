@@ -808,6 +808,52 @@ final class RendererSpec extends munit.ScalaCheckSuite {
 
   }
 
+  test(
+    "package object detection matches rendering for empty and non-empty units"
+  ) {
+    def compilationUnit(smithy: String): CompilationUnit =
+      SmithyToIR(loadModel(smithy), "input")
+
+    val structureOnly = compilationUnit(
+      """$version: "2"
+        |
+        |namespace input
+        |
+        |structure OnlyStructure {}
+        |""".stripMargin
+    )
+    val withTypeAlias = compilationUnit(
+      """$version: "2"
+        |
+        |namespace input
+        |
+        |string Demo
+        |""".stripMargin
+    )
+    val withService = compilationUnit(
+      """$version: "2"
+        |
+        |namespace input
+        |
+        |service DemoService {
+        |  version: "1"
+        |}
+        |""".stripMargin
+    )
+
+    List(
+      structureOnly -> false,
+      withTypeAlias -> true,
+      withService -> true
+    ).foreach { case (unit, expected) =>
+      assertEquals(unit.generatesPackageObject, expected)
+      assertEquals(
+        new Renderer(unit).renderPackageContents.isDefined,
+        unit.generatesPackageObject
+      )
+    }
+  }
+
   // regression test for https://github.com/disneystreaming/smithy4s/issues/1343
   test("Package shapes do not collide with package objects") {
     List("Package", "package").foreach { shapeName =>

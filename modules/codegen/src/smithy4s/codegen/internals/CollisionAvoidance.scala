@@ -295,16 +295,6 @@ private[internals] object CollisionAvoidance {
       }
     }
 
-  private[internals] def generatesPackageObject(
-      compilationUnit: CompilationUnit
-  ): Boolean =
-    compilationUnit.declarations.exists {
-      case _: Service            => true
-      case _: TypeAlias          => true
-      case _: ValidatedTypeAlias => true
-      case _                     => false
-    }
-
   private def protectLocalTypeName(name: String)(implicit
       protection: TypeNameProtection
   ): String = protection.protectLocalTypeName(name)

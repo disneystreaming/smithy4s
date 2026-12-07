@@ -259,8 +259,7 @@ private[codegen] object CodegenImpl { self =>
   ): List[(os.RelPath, Renderer.Result)] = {
     val compilationUnits = namespaces.map(ns => SmithyToIR(model, ns))
     val packageObjectNamespaces = compilationUnits.collect {
-      case compilationUnit
-          if CollisionAvoidance.generatesPackageObject(compilationUnit) =>
+      case compilationUnit if compilationUnit.generatesPackageObject =>
         compilationUnit.remappedNamespace
     }.toSet
 
