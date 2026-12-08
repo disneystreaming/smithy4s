@@ -1001,6 +1001,9 @@ private[codegen] class SmithyToIR(
         )
       }
       .toList
+      // Sorted so the generated code is stable: the flatMap above builds a hash map keyed by Trait, and trait hash codes
+      // depend on the identity hash of the NodeType enum (via Node#hashCode), so its iteration order changes between JVM runs.
+      .sortBy(_.id.toString)
   }
 
   @annotation.nowarn(
