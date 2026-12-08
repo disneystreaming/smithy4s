@@ -934,4 +934,56 @@ final class RendererSpec extends munit.ScalaCheckSuite {
       )
     )
   }
+
+  test("typeclass instances are rendered in a stable order") {
+    // Several traits, so that an unordered (hash-based) traversal is very unlikely to match the expected order by chance.
+    val smithy =
+      """
+        |$version: "2.0"
+        |
+        |namespace smithy4s.example
+        |
+        |use smithy4s.meta#typeclass
+        |
+        |@trait
+        |@typeclass(targetType: "test.TcOne", interpreter: "test.TcOneInterpreter")
+        |structure one {}
+        |
+        |@trait
+        |@typeclass(targetType: "test.TcTwo", interpreter: "test.TcTwoInterpreter")
+        |structure two {}
+        |
+        |@trait
+        |@typeclass(targetType: "test.TcThree", interpreter: "test.TcThreeInterpreter")
+        |structure three {}
+        |
+        |@trait
+        |@typeclass(targetType: "test.TcFour", interpreter: "test.TcFourInterpreter")
+        |structure four {}
+        |
+        |@trait
+        |@typeclass(targetType: "test.TcFive", interpreter: "test.TcFiveInterpreter")
+        |structure five {}
+        |
+        |@trait
+        |@typeclass(targetType: "test.TcSix", interpreter: "test.TcSixInterpreter")
+        |structure six {}
+        |
+        |@one @two @three @four @five @six
+        |structure Foo {}
+        |""".stripMargin
+
+    val definition = generateScalaCode(smithy)("smithy4s.example.Foo")
+    val renderedInstances = definition.linesIterator
+      .map(_.trim)
+      .filter(_.startsWith("implicit val foo"))
+      .map(_.stripPrefix("implicit val ").takeWhile(_ != ':'))
+      .toList
+
+    // Sorted by the typeclass trait's shape id.
+    assertEquals(
+      renderedInstances,
+      List("fooFive", "fooFour", "fooOne", "fooSix", "fooThree", "fooTwo")
+    )
+  }
 }
