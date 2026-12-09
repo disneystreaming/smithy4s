@@ -28,7 +28,7 @@ structure MyStruct {
 
 ## Optics Usage
 
-Below is an example of using the lenses that smithy4s generates. By default, smithy4s will generate lenses for all structure shapes in your input smithy model(s).
+Below is an example of using the lenses that smithy4s generates. When `smithy4sRenderOptics` is enabled, smithy4s will generate lenses for all structure shapes in your input smithy model(s).
 
 ```scala mdoc:reset
 import smithy4s.example._

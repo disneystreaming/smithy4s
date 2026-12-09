@@ -18,7 +18,7 @@ structure BadRequest {
 will generate following scala type:
 
 ```scala
-case class BadRequest(reason: String) extends Throwable
+case class BadRequest(reason: String) extends smithy4s.Smithy4sThrowable
 ```
 
 It is however possible to annotate the error  definition with the `smithy4s.meta#noStackTrace` trait
