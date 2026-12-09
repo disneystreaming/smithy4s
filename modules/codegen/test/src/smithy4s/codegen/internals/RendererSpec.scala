@@ -294,6 +294,57 @@ final class RendererSpec extends munit.ScalaCheckSuite {
     )
   }
 
+  test(
+    "constraint traits applied to enum shapes should be rendered as validations"
+  ) {
+    val smithy = """
+                   |$version: "2.0"
+                   |
+                   |namespace smithy4s
+                   |
+                   |@length(min: 2)
+                   |@pattern("^[A-Z]+$")
+                   |enum ConstrainedLetters {
+                   |  AA
+                   |  BB
+                   |}
+                   |
+                   |@range(min: 2, max: 10)
+                   |intEnum ConstrainedCard {
+                   |  @enumValue(2)
+                   |  TWO
+                   |
+                   |  @enumValue(3)
+                   |  THREE
+                   |}
+                   |""".stripMargin
+
+    val contents = generateScalaCode(smithy).values
+    val stringEnum = contents
+      .find(
+        _.contains(
+          "object ConstrainedLetters extends Enumeration[ConstrainedLetters]"
+        )
+      )
+      .getOrElse(fail("No generated scala file contains ConstrainedLetters"))
+    val intEnum = contents
+      .find(
+        _.contains(
+          "object ConstrainedCard extends Enumeration[ConstrainedCard]"
+        )
+      )
+      .getOrElse(fail("No generated scala file contains ConstrainedCard"))
+
+    val stringSchema =
+      "implicit val schema: Schema[ConstrainedLetters] = stringEnumeration(values).withId(id).addHints(hints)"
+    assert(stringEnum.contains(stringSchema + ".validated(smithy.api.Length("))
+    assert(stringEnum.contains(".validated(smithy.api.Pattern("))
+
+    val intSchema =
+      "implicit val schema: Schema[ConstrainedCard] = intEnumeration(values).withId(id).addHints(hints)"
+    assert(intEnum.contains(intSchema + ".validated(smithy.api.Range("))
+  }
+
   test("structure must generate final case class") {
     val smithy =
       """
@@ -881,6 +932,58 @@ final class RendererSpec extends munit.ScalaCheckSuite {
       !definition.contains(
         """scala.math.BigDecimal("9007199254740992")"""
       )
+    )
+  }
+
+  test("typeclass instances are rendered in a stable order") {
+    // Several traits, so that an unordered (hash-based) traversal is very unlikely to match the expected order by chance.
+    val smithy =
+      """
+        |$version: "2.0"
+        |
+        |namespace smithy4s.example
+        |
+        |use smithy4s.meta#typeclass
+        |
+        |@trait
+        |@typeclass(targetType: "test.TcOne", interpreter: "test.TcOneInterpreter")
+        |structure one {}
+        |
+        |@trait
+        |@typeclass(targetType: "test.TcTwo", interpreter: "test.TcTwoInterpreter")
+        |structure two {}
+        |
+        |@trait
+        |@typeclass(targetType: "test.TcThree", interpreter: "test.TcThreeInterpreter")
+        |structure three {}
+        |
+        |@trait
+        |@typeclass(targetType: "test.TcFour", interpreter: "test.TcFourInterpreter")
+        |structure four {}
+        |
+        |@trait
+        |@typeclass(targetType: "test.TcFive", interpreter: "test.TcFiveInterpreter")
+        |structure five {}
+        |
+        |@trait
+        |@typeclass(targetType: "test.TcSix", interpreter: "test.TcSixInterpreter")
+        |structure six {}
+        |
+        |@one @two @three @four @five @six
+        |structure Foo {}
+        |""".stripMargin
+
+    val definition = generateScalaCode(smithy)("smithy4s.example.Foo")
+    val renderedInstances = definition.linesIterator
+      .map(_.trim)
+      .filter(_.startsWith("implicit val foo"))
+      .map(_.stripPrefix("implicit val ").takeWhile(_ != ':'))
+      .toList
+
+    // Sorted by the typeclass trait's shape id.
+    assertEquals(
+      renderedInstances,
+      List("fooFive", "fooFour", "fooOne", "fooSix", "fooThree", "fooTwo")
     )
   }
 }

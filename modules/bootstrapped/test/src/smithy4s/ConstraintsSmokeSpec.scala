@@ -19,6 +19,10 @@ package smithy4s
 import munit._
 import smithy4s.example.ConstrainedList
 import smithy4s.example.ConstrainedMap
+import smithy4s.example.OpenShapeConstrainedCard
+import smithy4s.example.OpenShapeConstrainedLetters
+import smithy4s.example.ShapeConstrainedCard
+import smithy4s.example.ShapeConstrainedLetters
 
 class ConstraintsSmokeSpec extends FunSuite {
 
@@ -53,6 +57,47 @@ class ConstraintsSmokeSpec extends FunSuite {
         }
     }
   }
+
+  test("enum shape constraints are rendered as refinements") {
+    val stringConstraints = collectConstraints(ShapeConstrainedLetters.schema)
+    assert(stringConstraints.exists {
+      case (_, length: smithy.api.Length) => length.min.contains(2L)
+      case _                              => false
+    })
+    assert(stringConstraints.exists { case (id, _) =>
+      id == ShapeId("smithy.api", "pattern")
+    })
+
+    val intConstraints = collectConstraints(ShapeConstrainedCard.schema)
+    assert(intConstraints.exists {
+      case (_, range: smithy.api.Range) => range.min.contains(BigDecimal(2))
+      case _                            => false
+    })
+  }
+
+  test(
+    "open enum shape constraints are enforced when decoding unknown values"
+  ) {
+    val stringDecoder = Document.Decoder.fromSchema(
+      OpenShapeConstrainedLetters.schema
+    )
+    assert(stringDecoder.decode(Document.fromString("A")).isLeft)
+    assert(stringDecoder.decode(Document.fromString("AB")).isRight)
+
+    val intDecoder =
+      Document.Decoder.fromSchema(OpenShapeConstrainedCard.schema)
+    assert(intDecoder.decode(Document.fromInt(1)).isLeft)
+    assert(intDecoder.decode(Document.fromInt(3)).isRight)
+  }
+
+  private def collectConstraints(schema: Schema[_]): List[(ShapeId, Any)] =
+    schema match {
+      case Schema.RefinementSchema(underlying, refinement) =>
+        (refinement.tag.id -> refinement.constraint) :: collectConstraints(
+          underlying
+        )
+      case _ => Nil
+    }
 
   private def isLengthRefinement(
       schema: Schema[_]

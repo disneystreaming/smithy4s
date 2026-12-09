@@ -141,6 +141,71 @@ class DynamicValidationSpec extends DummyIO.Suite {
     )
   }
 
+  test("shape-level enum constraint is enforced") {
+    val smithy = """
+      $version: "2"
+      namespace example
+
+      structure Foo {
+          letter: Letters
+      }
+
+      @length(min: 2)
+      enum Letters {
+          A
+          B
+          C
+      }
+    """
+
+    indexTest(
+      smithy,
+      ShapeId("example", "Foo"),
+      Document.obj("letter" -> Document.fromString("A")),
+      "length required to be >= 2, but was 1"
+    )
+  }
+
+  test("shape-level constraints are enforced on open enum unknown values") {
+    val smithy = """
+      $version: "2"
+      namespace example
+
+      use alloy#openEnum
+
+      structure Foo {
+          letter: Letters
+          card: Cards
+      }
+
+      @openEnum
+      @length(min: 2)
+      enum Letters {
+          AA
+      }
+
+      @openEnum
+      @range(min: 2)
+      intEnum Cards {
+          @enumValue(2)
+          TWO
+      }
+    """
+
+    indexTest(
+      smithy,
+      ShapeId("example", "Foo"),
+      Document.obj("letter" -> Document.fromString("A")),
+      "length required to be >= 2, but was 1"
+    )
+    indexTest(
+      smithy,
+      ShapeId("example", "Foo"),
+      Document.obj("card" -> Document.fromInt(1)),
+      "Input must be >= 2"
+    )
+  }
+
   test(
     "a member-level constraint layered on top of a shape-level constraint are both independently enforced"
   ) {
