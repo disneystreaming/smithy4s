@@ -556,20 +556,29 @@ class SchemaVisitorJCodecTests() extends FunSuite {
   private val intOrBoolean: Schema[Either[Int, Boolean]] =
     Schema.either(int, boolean).addHints(Untagged())
 
-  case class WithB(inner: Either[Int, Boolean], b: Int)
-  case class WithC(inner: Either[Int, Boolean], c: String)
+  case class WithB[A](inner: A, b: Int)
+  case class WithC[A](inner: A, c: String)
+  type WithBOrWithC[A] = Either[WithB[A], WithC[A]]
 
-  implicit val withBOrWithCSchema: Schema[Either[WithB, WithC]] = {
+  private def withBOrWithC[A](inner: Schema[A]): Schema[WithBOrWithC[A]] = {
     val withB = struct(
-      intOrBoolean.required[WithB]("inner", _.inner),
-      int.required[WithB]("b", _.b)
-    )(WithB.apply)
+      inner.required[WithB[A]]("inner", _.inner),
+      int.required[WithB[A]]("b", _.b)
+    )(WithB[A](_, _))
     val withC = struct(
-      intOrBoolean.required[WithC]("inner", _.inner),
-      string.required[WithC]("c", _.c)
-    )(WithC.apply)
+      inner.required[WithC[A]]("inner", _.inner),
+      string.required[WithC[A]]("c", _.c)
+    )(WithC[A](_, _))
     Schema.either(withB, withC).addHints(Untagged())
   }
+
+  implicit val nestedUntaggedSchema
+      : Schema[WithBOrWithC[Either[Int, Boolean]]] =
+    withBOrWithC(intOrBoolean)
+
+  implicit val nestedDiscriminatedSchema
+      : Schema[WithBOrWithC[Either[Baz, Bin]]] =
+    withBOrWithC(eitherBazBinSchema)
 
   sealed trait Expr
   object Expr {
@@ -596,15 +605,40 @@ class SchemaVisitorJCodecTests() extends FunSuite {
   test(
     "Untagged union decodes an alternative after one that decoded a nested untagged union"
   ) {
-    val result =
-      readFromString[Either[WithB, WithC]]("""{"inner":1,"c":"foo"}""")
+    val result = readFromString[WithBOrWithC[Either[Int, Boolean]]](
+      """{"inner":1,"c":"foo"}"""
+    )
     expect.same(result, Right(WithC(Left(1), "foo")))
   }
 
   test("Untagged union fails to decode an invalid nested untagged union") {
-    val result =
-      Try(readFromString[Either[WithB, WithC]]("""{"inner":"foo","c":"foo"}"""))
+    val result = Try(
+      readFromString[WithBOrWithC[Either[Int, Boolean]]](
+        """{"inner":"foo","c":"foo"}"""
+      )
+    )
     expect.same(result.failed.get, untaggedUnionError)
+  }
+
+  test(
+    "Untagged union decodes an alternative after one that decoded a discriminated union"
+  ) {
+    val result = readFromString[WithBOrWithC[Either[Baz, Bin]]](
+      """{"inner":{"type":"left","str":"foo"},"c":"foo"}"""
+    )
+    expect.same(result, Right(WithC(Left(Baz("foo")), "foo")))
+  }
+
+  test(
+    "Untagged union decodes an alternative after one that decoded an infinite double"
+  ) {
+    val codec = Json.jsoniter
+      .withInfinitySupport(true)
+      .fromSchema(withBOrWithC(double))
+    val result = readFromString[WithBOrWithC[Double]](
+      """{"inner":"Infinity","c":"foo"}"""
+    )(codec)
+    expect.same(result, Right(WithC(Double.PositiveInfinity, "foo")))
   }
 
   test("Recursive untagged union is decoded") {
