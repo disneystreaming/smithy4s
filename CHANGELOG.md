@@ -7,7 +7,7 @@ Thank you!
 
 # 0.18.61
 
-* codegen: Write the `META-INF/smithy/manifest` resource in a stable order. Smithy files found in a spec directory were listed in the order the filesystem returned them, which differs between machines (e.g. macOS and Linux), and lines were joined with the platform's line separator. The same inputs could therefore produce different resource bytes on different machines, which defeated build caches keyed on content (such as sbt 2's remote cache). The files are now sorted by path and the lines are always joined with `\n`. Backport of [#2045](https://github.com/disneystreaming/smithy4s/pull/2045).
+* codegen: Write the `META-INF/smithy/manifest` resource in a stable order. Smithy files found in a spec directory were listed in the order the filesystem returned them, which differs between machines (e.g. macOS and Linux), and lines were joined with the platform's line separator. The same inputs could therefore produce different resource bytes on different machines, which defeated build caches keyed on content (such as sbt 2's remote cache). The files are now sorted by path and the lines are always joined with `\n`, in [#2046](https://github.com/disneystreaming/smithy4s/pull/2046). Backport of [#2045](https://github.com/disneystreaming/smithy4s/pull/2045).
 
 # 0.18.60
 
