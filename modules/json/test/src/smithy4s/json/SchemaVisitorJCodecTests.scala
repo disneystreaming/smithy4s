@@ -19,6 +19,7 @@ package json
 
 import alloy.Discriminated
 import alloy.JsonUnknown
+import alloy.Untagged
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString => _, _}
 import munit.FunSuite
 import smithy.api.Default
@@ -550,6 +551,70 @@ class SchemaVisitorJCodecTests() extends FunSuite {
 
     expect.same(oneRes, UntaggedUnion.ThreeCase(Three("three_value")))
     expect.same(twoRes, UntaggedUnion.FourCase(Four(4)))
+  }
+
+  private val intOrBoolean: Schema[Either[Int, Boolean]] =
+    Schema.either(int, boolean).addHints(Untagged())
+
+  case class WithB(inner: Either[Int, Boolean], b: Int)
+  case class WithC(inner: Either[Int, Boolean], c: String)
+
+  implicit val withBOrWithCSchema: Schema[Either[WithB, WithC]] = {
+    val withB = struct(
+      intOrBoolean.required[WithB]("inner", _.inner),
+      int.required[WithB]("b", _.b)
+    )(WithB.apply)
+    val withC = struct(
+      intOrBoolean.required[WithC]("inner", _.inner),
+      string.required[WithC]("c", _.c)
+    )(WithC.apply)
+    Schema.either(withB, withC).addHints(Untagged())
+  }
+
+  sealed trait Expr
+  object Expr {
+    case class Not(not: Expr) extends Expr
+    case class Value(value: Int) extends Expr
+
+    implicit val schema: Schema[Expr] = recursive {
+      val not = struct(schema.required[Not]("not", _.not))(Not.apply)
+      val value = int.biject(Value(_))(_.value)
+      union(not.oneOf[Expr]("not"), value.oneOf[Expr]("value")) {
+        case _: Not   => 0
+        case _: Value => 1
+      }.addHints(Untagged())
+    }
+  }
+
+  private val untaggedUnionError =
+    PayloadError(
+      PayloadPath.root,
+      "untaggedUnion",
+      "Could not decode untagged union"
+    )
+
+  test(
+    "Untagged union decodes an alternative after one that decoded a nested untagged union"
+  ) {
+    val result =
+      readFromString[Either[WithB, WithC]]("""{"inner":1,"c":"foo"}""")
+    expect.same(result, Right(WithC(Left(1), "foo")))
+  }
+
+  test("Untagged union fails to decode an invalid nested untagged union") {
+    val result =
+      Try(readFromString[Either[WithB, WithC]]("""{"inner":"foo","c":"foo"}"""))
+    expect.same(result.failed.get, untaggedUnionError)
+  }
+
+  test("Recursive untagged union is decoded") {
+    val result = readFromString[Expr]("""{"not":{"not":1}}""")
+    expect.same(result, Expr.Not(Expr.Not(Expr.Value(1))))
+  }
+
+  test("Recursive untagged union fails to decode an invalid nested value") {
+    val result = Try(readFromString[Expr]("""{"not":{"not":"foo"}}"""))
+    expect.same(result.failed.get, untaggedUnionError)
   }
 
   test("Int Enum gets encoded/decoded correctly") {
