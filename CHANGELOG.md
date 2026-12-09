@@ -7,6 +7,7 @@ Thank you!
 
 # 0.18.61
 - dynamic: `NodeToDocument` now builds object nodes in linear time. It built every object node into a `ListMap`, whose builder scans all existing keys on each insert, and the serialized model's `shapes` object holds every shape in the model, which made `DynamicSchemaIndex.loadModel` quadratic in the size of the model. Object nodes are now built into a `VectorMap`, which keeps member order (a `ListMap` is still used on Scala 2.12, which doesn't have `VectorMap`).
+- Cache the hash codes of composite schemas (structures, unions, collections, maps, options, bijections and refinements). They were recomputed structurally on every call, and since [#2025](https://github.com/disneystreaming/smithy4s/pull/2025) dynamic schemas share the schemas of shapes referenced from several places, so hashing a schema visited every path through it, which can be exponential in its depth. Schemas are hashed whenever they're used as keys in a `CompilationCache`, e.g. when building codecs or clients.
 
 # 0.18.60
 
