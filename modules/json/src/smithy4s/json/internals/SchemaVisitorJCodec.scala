@@ -25,6 +25,8 @@ import alloy.PreserveKeyOrder
 import alloy.Untagged
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonReader
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonWriter
+import com.github.plokhotnyuk.jsoniter_scala.core.ReaderConfig
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromArrayReentrant
 import smithy.api.JsonName
 import smithy.api.Required
 import smithy.api.TimestampFormat
@@ -54,6 +56,10 @@ private[smithy4s] class SchemaVisitorJCodec(
     fieldFilter: FieldFilter
 ) extends SchemaVisitor.Cached[JCodec] { self =>
   private val emptyMetadata: MMap[String, Any] = MMap.empty
+
+  // The errors of an untagged union's alternatives are discarded.
+  private val untaggedAlternativeReaderConfig: ReaderConfig =
+    ReaderConfig.withAppendHexDumpToParseException(false)
 
   private val allowJsonStringNumerics =
     lenientNumericDecoding || infinitySupport
@@ -1209,31 +1215,38 @@ private[smithy4s] class SchemaVisitorJCodec(
 
     override def canBeKey: Boolean = false
 
-    private[this] val handlerList: Array[(Cursor, JsonReader) => U] = {
-      val res = Array.newBuilder[(Cursor, JsonReader) => U]
+    private[this] val handlerList: Array[Array[Byte] => U] = {
+      val res = Array.newBuilder[Array[Byte] => U]
 
       def handler[A](alt: Alt[U, A]) = {
         val codec = apply(alt.schema)
-        (cursor: Cursor, reader: JsonReader) =>
-          alt.inject(cursor.decode(codec, reader))
+        (bytes: Array[Byte]) =>
+          alt.inject(
+            readFromArrayReentrant(bytes, untaggedAlternativeReaderConfig)(
+              codec
+            )
+          )
       }
 
       alternatives.foreach(alt => res += handler(alt))
       res.result()
     }
 
+    // Each alternative decodes its own copy of the value with its own reader.
+    // Rolling the reader back to a mark instead breaks as soon as an
+    // alternative sets a mark too (e.g. a nested untagged union): a JsonReader
+    // holds a single mark.
     def decodeValue(cursor: Cursor, in: JsonReader): U = {
+      val bytes = in.readRawValAsBytes()
       var z: U = null.asInstanceOf[U]
       val len = handlerList.length
       var i = 0
       while (z == null && i < len) {
-        in.setMark()
         val handler = handlerList(i)
         try {
-          z = handler(cursor, in)
+          z = handler(bytes)
         } catch {
           case _: Throwable =>
-            in.rollbackToMark()
             i += 1
         }
       }
