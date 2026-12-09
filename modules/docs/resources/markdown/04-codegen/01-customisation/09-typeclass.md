@@ -19,7 +19,7 @@ use smithy4s.meta#typeclass
 structure hash {}
 ```
 
-We are specifying `cats.hash` as the `targetType` since that is the typeclass which this trait represents. We are then specifying `smithy4s.interopcats.SchemaVisitorHash` as the classpath which points to a `CachedSchemaCompiler` for the `cats.Hash` typeclass.
+We are specifying `cats.Hash` as the `targetType` since that is the typeclass which this trait represents. We are then specifying `smithy4s.interopcats.SchemaVisitorHash` as the classpath which points to a `CachedSchemaCompiler` for the `cats.Hash` typeclass.
 
 ## Implement CachedSchemaCompiler
 

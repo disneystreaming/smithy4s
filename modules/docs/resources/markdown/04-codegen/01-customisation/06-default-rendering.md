@@ -56,7 +56,7 @@ structure OptionExample {
 would render to something like:
 
 ```scala
-case class FullExample(one: String, three: String, two: Option[String] = None)
+case class OptionExample(one: Int, three: String, two: Option[String] = None)
 ```
 
 Now `one` doesn't have a default rendered and as such it is placed first in the case class.
@@ -77,7 +77,7 @@ structure OptionExample {
 would render to something like:
 
 ```scala
-case class FullExample(one: String, two: Option[String], three: String)
+case class OptionExample(one: Int, two: Option[String], three: String)
 ```
 
 Now none of the fields are rendered with defaults. As such, the order of the fields is the same as is defined in the smithy structure.
