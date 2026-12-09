@@ -264,7 +264,7 @@ In case the directory and file structure above was hard to follow, here is a tre
 ### Mill
 
 ```
-├── build.sc
+├── build.sc // build.mill on Mill 1.x
 ├── app
 │   ├── src
 │   │   └── com
