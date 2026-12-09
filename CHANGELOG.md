@@ -5,6 +5,11 @@ When adding entries, please treat them as if they could end up in a release any 
 
 Thank you!
 
+# 0.18.61
+- dynamic: `NodeToDocument` now builds object nodes in linear time. It built every object node into a `ListMap`, whose builder scans all existing keys on each insert, and the serialized model's `shapes` object holds every shape in the model, which made `DynamicSchemaIndex.loadModel` quadratic in the size of the model. Object nodes are now built into a `VectorMap`, which keeps member order (a `ListMap` is still used on Scala 2.12, which doesn't have `VectorMap`).
+- Cache the hash codes of composite schemas (structures, unions, collections, maps, options, bijections and refinements). They were recomputed structurally on every call, and since [#2025](https://github.com/disneystreaming/smithy4s/pull/2025) dynamic schemas share the schemas of shapes referenced from several places, so hashing a schema visited every path through it, which can be exponential in its depth. Schemas are hashed whenever they're used as keys in a `CompilationCache`, e.g. when building codecs or clients.
+- Decode Document objects into maps in linear time. `Document.Decoder` built every map into a `ListMap`, whose builder scans all existing keys on each insert, which also made `DynamicSchemaIndex.loadModel` quadratic in the size of the model (the model's `shapes` map has an entry for every shape). Maps are now built into a `VectorMap`, which keeps the order of the document's keys (a `ListMap` is still used on Scala 2.12, which doesn't have `VectorMap`). Together with the `NodeToDocument` fix above, `DynamicSchemaIndex.loadModel` on a real model with about 235,000 shapes, 25,000 schemas and 450 services went from about 55s to under 2s.
+
 # 0.18.60
 
 * dynamic: Add `DynamicSchemaIndex.loadModel(model, applySchemaRefinements: Boolean)` overload. When `applySchemaRefinements = true`, constraint traits (`@length`, `@range`, `@pattern`, ...) are reified into schema refinements instead of being kept just as hints, matching the behaviour of codegen-produced schemas. Backport of [#1991](https://github.com/disneystreaming/smithy4s/pull/1991).

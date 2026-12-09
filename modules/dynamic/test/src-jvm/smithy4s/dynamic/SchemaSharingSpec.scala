@@ -50,6 +50,15 @@ class SchemaSharingSpec() extends DummyIO.Suite {
     }
   }
 
+  test("Hashing deeply shared schemas doesn't take exponential time") {
+    // Structural hashing visits every path through the schema graph,
+    // so without caching this is 2^40 steps too.
+    Utils.compile(diamondChain(40)).map { index =>
+      val s0 = index.getSchema(ShapeId("foo", "S0")).get
+      assertEquals(s0.hashCode, s0.hashCode)
+    }
+  }
+
   test("Compilation of deeply shared shapes doesn't take exponential time") {
     // 2^40 steps would never finish without sharing.
     Utils.compile(diamondChain(40)).map { index =>
