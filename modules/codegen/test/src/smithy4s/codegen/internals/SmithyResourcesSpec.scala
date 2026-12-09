@@ -17,6 +17,7 @@
 package smithy4s.codegen.internals
 
 import munit._
+import smithy4s.codegen.CodegenEntry
 
 final class SmithyResourcesSpec extends FunSuite {
   test("produce smithy4s metadata files") {
@@ -37,6 +38,37 @@ final class SmithyResourcesSpec extends FunSuite {
         os.RelPath("META-INF/smithy/greet.smithy"),
         os.RelPath("META-INF/smithy/manifest"),
         os.RelPath("META-INF/smithy/smithy4s.tracking.smithy")
+      )
+    )
+  }
+
+  test("manifest lists the smithy files of a directory in a stable order") {
+    val specDir = os.temp.dir()
+    // Created out of order, so the filesystem's listing order is unlikely to be the sorted one.
+    List("zeta", "alpha", "mu", "beta", "omega", "delta").foreach { name =>
+      os.write(specDir / s"$name.smithy", "$version: \"2\"\n")
+    }
+
+    val manifest = SmithyResources
+      .produce(os.temp.dir(), List(specDir), List("smithy4s.example"))
+      .collectFirst {
+        case CodegenEntry.FromMemory(path, content)
+            if path.last == "manifest" =>
+          content
+      }
+
+    assertEquals(
+      manifest,
+      Some(
+        List(
+          "smithy4s.tracking.smithy",
+          "alpha.smithy",
+          "beta.smithy",
+          "delta.smithy",
+          "mu.smithy",
+          "omega.smithy",
+          "zeta.smithy"
+        ).mkString("\n")
       )
     )
   }
