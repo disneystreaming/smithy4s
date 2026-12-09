@@ -190,7 +190,7 @@ Smithy4s translates them in the following fashion:
 ```scala
 package object foo {
 
-  type HelloService[F[_]] = HelloServiceGen[???]
+  type HelloService[F[_]] = smithy4s.kinds.FunctorAlgebra[HelloServiceGen, F]
 
 }
 ```
@@ -203,7 +203,7 @@ package foo
 
 trait HelloServiceGen[P[_, _, _, _, _]]{
 
-  def greet(name: String): P[GreetInput, Greet.Error, GreetOutput, Nothing, Nothing]
+  def greet(name: Option[String] = None): P[GreetInput, HelloServiceOperation.GreetError, GreetOutput, Nothing, Nothing]
 
 }
 ```

@@ -64,4 +64,4 @@ list ItemList {
 }
 ```
 
-an `Order("123", List("a", "b"))` value would encode to `order-id=123&items.1=a&items.2=b`, with the list members flattened directly under the `items` key.
+an `Order("123", Some(List("a", "b")))` value would encode to `order-id=123&items.1=a&items.2=b`, with the list members flattened directly under the `items` key.

@@ -65,7 +65,7 @@ Consider the following build (sbt syntax):
 
 ```scala
 val a = project
-val b = project.enablePlugin(Smithy4sCodegenPlugin).dependsOn(a)
+val b = project.enablePlugins(Smithy4sCodegenPlugin).dependsOn(a)
 ```
 
 Whenever you want to generate the Scala code in project `b`, your build tool will trigger compilation of `a`. This happens so that the Smithy files in the `a` project get packaged into a JAR file - just like they normally are when you package the `a` project otherwise (for `publishLocal`, `stage` etc.).
@@ -122,7 +122,7 @@ libraryDependencies += "software.amazon.smithy" % "smithy-aws-iam-traits" % "1.1
 Mill uses a separate task to define dependencies that the code-generator should have awareness of:
 
 ```scala
-def smithy4sIvyDeps = Agg(ivy"software.amazon.smithy::smithy-aws-iam-traits:1.14.1")
+def smithy4sIvyDeps = Agg(ivy"software.amazon.smithy:smithy-aws-iam-traits:1.14.1")
 ```
 ## Consequence
 
@@ -225,18 +225,18 @@ This is perfectly fine to discard this file from your assembly jar.
 
 ### Manually skipping (or including) namespaces during code-generation.
 
-Sometimes, you may want to tell Smithy4s to skip code-generation of some namespaces altogether, because the corresponding code may have been produced by another tool than Smithy4s. In that case, you can gain control over which namespaces Smithy4s crawls through when performing the code generation to avoid regenerating code that already exists. This is achieved via a couple of build-settings (the names are shared between SBT and Mill).
+Sometimes, you may want to tell Smithy4s to skip code-generation of some namespaces altogether, because the corresponding code may have been produced by another tool than Smithy4s. In that case, you can gain control over which namespaces Smithy4s crawls through when performing the code generation to avoid regenerating code that already exists. This is achieved via the `allowedNamespaces` (allow-list) and `excludedNamespaces` (disallow-list) fields of the `smithy4sCodegen` Smithy metadata key. See [Package Remapping](../04-codegen/01-customisation/18-package-remapping.md) for details.
 
-* `smithy4sAllowedNamespaces` which is an allow-list
-* `smithy4sExcludedNamespaces` which is a disallow-list
+The build settings `smithy4sAllowedNamespaces` and `smithy4sExcludedNamespaces` (the names are shared between SBT and Mill) are still supported, but have been deprecated since 0.19.5 in favour of the metadata key.
 
-By default, Smithy4s tries to generate everything but shapes that are in the following namespaces:
+Unless an allow-list is provided, Smithy4s tries to generate everything but shapes that are in the following namespaces:
 
 * `smithy4s.api`
 * `smithy4s.meta`
-* `alloy`
-* namespaces that start with `aws`
-* namespaces that start with `smithy`
+* `smithy.api`
+* `alloy` (including `alloy.common` and `alloy.proto`)
+* `smithytranslate`
+* namespaces that start with `aws.`
 
 ### Note regarding credentials
 

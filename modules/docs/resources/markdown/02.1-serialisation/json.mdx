@@ -62,12 +62,12 @@ By default, `smithy4s-json` abides by the semantics of :
 
 `Json.payloadCodecs` provides several methods for customization. A jsoniter `ReaderConfig` and `WriterConfig` can be provided via the
 `withJsoniterReaderConfig` and `withJsoniterWriterConfig` methods. Additionally Smithy4s provides further customization through `JsoniterCodecCompiler`.
-Below is an example on how to configure the endoer to include `null` for optional fields.
+Below is an example on how to configure the encoder to include `null` for optional fields.
 
 ```scala
 val personJSON3 = Json.payloadCodecs
   .configureJsoniterCodecCompiler(cfg =>
-    cfg.withExplicitDefaultsEncoding(true)
+    cfg.withFieldFilter(smithy4s.schema.FieldFilter.EncodeAll)
   )
   .encoders
   .fromSchema(Person.schema)
@@ -93,15 +93,6 @@ This allows to protect against some DDOS attacks.
 Changes the behaviour of Json encoders. Can be used to skip empty collections or unset optional fields to reduce the size of the final json.
 The default behavior skips unset optional fields or optional fields that have their value equal to the default value.
 
-### withExplicitDefaultsEncoding (deprecated)
-
-**default**: false
-
-This method is deprecated use `withFieldFilter` instead.
-
-Changes the behaviour of Json encoders so that optional values are encoded as
-explicit Json null values.
-
 ### withFlexibleCollectionsSupport
 
 **default**: false
@@ -115,12 +106,6 @@ and maps. This behaviour has a performance overhead.
 
 Changes the behaviour of Json decoders so that they can parse Infinity/NaN values.
 This behaviour has a performance overhead.
-
-### withMapOrderPreservation
-
-**default**: false
-
-Changes the behaviour of Json decoders so that the preserve the ordering of maps.
 
 ### withHintMask
 
