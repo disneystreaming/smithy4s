@@ -595,6 +595,13 @@ class SchemaVisitorJCodecTests() extends FunSuite {
     }
   }
 
+  sealed trait Node
+  object Node {
+    case class A(x: Node, a: Int) extends Node
+    case class B(x: Node, b: Int) extends Node
+    case class Leaf(value: Int) extends Node
+  }
+
   private val untaggedUnionError =
     PayloadError(
       PayloadPath.root,
@@ -654,6 +661,42 @@ class SchemaVisitorJCodecTests() extends FunSuite {
   test("Recursive untagged union fails to decode an invalid nested value") {
     val result = Try(readFromString[Expr]("""{"not":{"not":"foo"}}"""))
     expect.same(result.failed.get, untaggedUnionError)
+  }
+
+  test(
+    "Untagged union alternatives that share a nested value don't decode it again at every level"
+  ) {
+    var leaves = 0
+    lazy val node: Schema[Node] = recursive {
+      val a = struct(
+        node.required[Node.A]("x", _.x),
+        int.required[Node.A]("a", _.a)
+      )(Node.A.apply)
+      val b = struct(
+        node.required[Node.B]("x", _.x),
+        int.required[Node.B]("b", _.b)
+      )(Node.B.apply)
+      val leaf = int.biject { i => leaves += 1; Node.Leaf(i) }(_.value)
+      union(a.oneOf[Node]("a"), b.oneOf[Node]("b"), leaf.oneOf[Node]("leaf")) {
+        case _: Node.A    => 0
+        case _: Node.B    => 1
+        case _: Node.Leaf => 2
+      }.addHints(Untagged())
+    }
+    def leavesDecoded(codec: JsonCodec[Node], levels: Int): Int = {
+      leaves = 0
+      val json = """{"x":""" * levels + "1" + "}" * levels
+      val result = Try(readFromString[Node](json)(codec))
+      expect.same(result.failed.get, untaggedUnionError)
+      leaves
+    }
+    // Without a cache, each reference to the recursive schema has its own copy
+    // of the union, which decodes the value once.
+    val uncached = Json.jsoniter.fromSchema(node)
+    val cached = Json.jsoniter.fromSchema(node, Json.jsoniter.createCache())
+
+    expect.same(leavesDecoded(uncached, 10), leavesDecoded(uncached, 5))
+    expect.same(leavesDecoded(cached, 10), 1)
   }
 
   test("Untagged unions nested more than the maximum depth fail to decode") {

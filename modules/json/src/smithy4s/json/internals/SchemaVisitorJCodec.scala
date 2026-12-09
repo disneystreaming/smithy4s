@@ -1275,7 +1275,7 @@ private[smithy4s] class SchemaVisitorJCodec(
     def decodeValue(cursor: Cursor, in: JsonReader): U =
       if (decodesCopies) {
         val bytes = in.readRawValAsBytes()
-        cursor.decodeUntagged(this, maxUntaggedUnionDepth)(
+        cursor.decodeUntagged(this, alternatives, bytes, maxUntaggedUnionDepth)(
           decoded(cursor, decodeCopies(cursor, bytes))
         )
       } else decoded(cursor, decodeFromMark(cursor, in))
