@@ -77,6 +77,7 @@ private[smithy4s] object SmithyResources {
 
     val metadataFileEntry = CodegenEntry.FromMemory(
       metadataFile,
+      // Always "\n" rather than System.lineSeparator(), so the manifest is the same whichever OS generated it.
       metadataFileRelPaths.mkString("\n")
     )
 
