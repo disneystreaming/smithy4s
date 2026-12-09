@@ -5,6 +5,9 @@ When adding entries, please treat them as if they could end up in a release any 
 
 Thank you!
 
+# 0.18.61
+- dynamic: `NodeToDocument` now builds object nodes in linear time. It built every object node into a `ListMap`, whose builder scans all existing keys on each insert, and the serialized model's `shapes` object holds every shape in the model, which made `DynamicSchemaIndex.loadModel` quadratic in the size of the model. Object nodes are now built into a `VectorMap`, which keeps member order (a `ListMap` is still used on Scala 2.12, which doesn't have `VectorMap`).
+
 # 0.18.60
 
 * dynamic: Add `DynamicSchemaIndex.loadModel(model, applySchemaRefinements: Boolean)` overload. When `applySchemaRefinements = true`, constraint traits (`@length`, `@range`, `@pattern`, ...) are reified into schema refinements instead of being kept just as hints, matching the behaviour of codegen-produced schemas. Backport of [#1991](https://github.com/disneystreaming/smithy4s/pull/1991).
