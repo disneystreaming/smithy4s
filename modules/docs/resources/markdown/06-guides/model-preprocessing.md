@@ -63,13 +63,13 @@ In our `build.sbt` file we will create a new project called `preprocessors` that
 ```scala
 lazy val preprocessors = (project in file("preprocessors"))
   .settings(
-    scalaVersion := "2.12.20", // sbt 1 runs on Scala 2.12; on sbt 2, use Scala 3 (e.g. "3.3.6")
+    scalaVersion := "2.12.20", // sbt 1 runs on Scala 2.12; on sbt 2, use the Scala 3 version sbt runs on (e.g. "3.8.4" for sbt 2.0.x)
     name := "preprocessors",
     libraryDependencies += "software.amazon.smithy" % "smithy-build" % smithy4s.codegen.BuildInfo.smithyVersion
   )
 ```
 
-The transformer is loaded into the build tool's own JVM, so it has to be compiled against a Scala version that is binary-compatible with the one the build tool runs on: Scala 2.12 for sbt 1, Scala 3 for sbt 2 and Mill 1.x, and Scala 2.13 for Mill 0.11.x / 0.12.x. Writing the transformer in Java avoids the question entirely.
+The transformer is loaded into the build tool's own JVM, so it has to be compiled with a Scala version that is compatible with the one the build tool runs on: Scala 2.12 for sbt 1, Scala 2.13 for Mill 0.11.x / 0.12.x, and for sbt 2 and Mill 1.x, the same Scala 3 version as the build tool itself. Writing the transformer in Java avoids the question entirely.
 
 ### Mill 0.11.x / 0.12.x
 
@@ -91,7 +91,7 @@ object preprocessors extends ScalaModule {
 import mill.*, mill.scalalib.*
 
 object preprocessors extends ScalaModule {
-  def scalaVersion = "3.3.6" // Mill 1.x runs on Scala 3
+  def scalaVersion = "3.7.4" // match the Scala 3 version your Mill 1.x runs on
   def mvnDeps = Seq(
     mvn"software.amazon.smithy:smithy-build:${smithy4s.codegen.BuildInfo.smithyVersion}"
   )
