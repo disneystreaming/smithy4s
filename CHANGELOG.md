@@ -5,6 +5,10 @@ When adding entries, please treat them as if they could end up in a release any 
 
 Thank you!
 
+# 0.18.61
+
+* codegen: Write the `META-INF/smithy/manifest` resource in a stable order. Smithy files found in a spec directory were listed in the order the filesystem returned them, which differs between machines (e.g. macOS and Linux), and lines were joined with the platform's line separator. The same inputs could therefore produce different resource bytes on different machines, which defeated build caches keyed on content (such as sbt 2's remote cache). The files are now sorted by path and the lines are always joined with `\n`. Backport of [#2045](https://github.com/disneystreaming/smithy4s/pull/2045).
+
 # 0.18.60
 
 * dynamic: Add `DynamicSchemaIndex.loadModel(model, applySchemaRefinements: Boolean)` overload. When `applySchemaRefinements = true`, constraint traits (`@length`, `@range`, `@pattern`, ...) are reified into schema refinements instead of being kept just as hints, matching the behaviour of codegen-produced schemas. Backport of [#1991](https://github.com/disneystreaming/smithy4s/pull/1991).
