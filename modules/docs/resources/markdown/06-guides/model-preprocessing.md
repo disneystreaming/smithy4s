@@ -159,15 +159,15 @@ lazy val app = project.in(file("app"))
 object app extends Smithy4sModule {
   // ...
 
-  def smithy4sModelTransformers = T {
+  override def smithy4sModelTransformers = T {
     List(
       // Must match the `getName` method implemented above
       "RemoveBeforeCodegenTransformation"
     )
   }
 
-  def smithy4sAllDependenciesAsJars = T {
-     preprocessors.jar() :: super.smithy4sAllDepencenciesAsJars()
+  override def smithy4sAllDependenciesAsJars = T {
+    super.smithy4sAllDependenciesAsJars() ++ Seq(preprocessors.jar())
   }
 
 }
