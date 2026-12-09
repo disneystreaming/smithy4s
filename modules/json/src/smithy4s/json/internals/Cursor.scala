@@ -31,6 +31,7 @@ private[internals] class Cursor private[internals] () {
   private[this] var labelStack: Array[String] = new Array[String](8)
   private[this] var top: Int = _
   private var expecting: String = _
+  private[this] var untaggedDepth: Int = 0
 
   def decode[A](codec: JCodec[A], in: JsonReader): A = {
     this.expecting = codec.expecting
@@ -48,6 +49,22 @@ private[internals] class Cursor private[internals] () {
       def encodeValue(x: A, out: JsonWriter): Unit = codec.encodeValue(x, out)
       def nullValue: A = codec.nullValue
     })
+
+  // Decodes the value of an untagged union that decodes copies of it, failing
+  // when such unions are nested more than `maxDepth` deep.
+  def decodeUntagged[A](codec: JCodec[A], maxDepth: Int)(decode: => A): A = {
+    if (untaggedDepth >= maxDepth)
+      throw new UntaggedUnionDepthError(
+        new PayloadError(
+          getPath(Nil),
+          codec.expecting,
+          s"Untagged unions are nested more than $maxDepth deep"
+        )
+      )
+    untaggedDepth += 1
+    try decode
+    finally untaggedDepth -= 1
+  }
 
   def pathLength: Int = top
 
@@ -141,9 +158,16 @@ object Cursor {
     catch {
       case e: JsonReaderException => payloadError(cursor, e.getMessage())
       case e: ConstraintError     => payloadError(cursor, e.message)
+      case e: UntaggedUnionDepthError => throw e.error
     }
   }
 
   private[this] def payloadError(cursor: Cursor, message: String): Nothing =
     throw new PayloadError(cursor.getPath(Nil), cursor.getExpected(), message)
 }
+
+// Passes through the untagged unions, which would otherwise take it for a
+// failed alternative.
+private[internals] final class UntaggedUnionDepthError(val error: PayloadError)
+    extends Throwable
+    with scala.util.control.NoStackTrace

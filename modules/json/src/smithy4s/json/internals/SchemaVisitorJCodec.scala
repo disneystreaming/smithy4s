@@ -47,6 +47,7 @@ import scala.concurrent.duration._
 
 private[smithy4s] class SchemaVisitorJCodec(
     maxArity: Int,
+    maxUntaggedUnionDepth: Int,
     infinitySupport: Boolean,
     flexibleCollectionsSupport: Boolean,
     lenientTaggedUnionDecoding: Boolean,
@@ -1271,13 +1272,17 @@ private[smithy4s] class SchemaVisitorJCodec(
       res.result()
     }
 
-    def decodeValue(cursor: Cursor, in: JsonReader): U = {
-      val z =
-        if (decodesCopies) decodeCopies(cursor, in.readRawValAsBytes())
-        else decodeFromMark(cursor, in)
+    def decodeValue(cursor: Cursor, in: JsonReader): U =
+      if (decodesCopies) {
+        val bytes = in.readRawValAsBytes()
+        cursor.decodeUntagged(this, maxUntaggedUnionDepth)(
+          decoded(cursor, decodeCopies(cursor, bytes))
+        )
+      } else decoded(cursor, decodeFromMark(cursor, in))
+
+    private[this] def decoded(cursor: Cursor, z: U): U =
       if (z != null) z
       else cursor.payloadError(this, "Could not decode untagged union")
-    }
 
     private[this] def decodeFromMark(cursor: Cursor, in: JsonReader): U = {
       var z: U = null.asInstanceOf[U]
@@ -1309,6 +1314,7 @@ private[smithy4s] class SchemaVisitorJCodec(
         try {
           z = handler(cursor, bytes)
         } catch {
+          case e: UntaggedUnionDepthError => throw e
           case _: Throwable =>
             cursor.truncatePath(pathLength)
             i += 1

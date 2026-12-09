@@ -23,6 +23,7 @@ import smithy4s.schema._
 
 private[smithy4s] case class JsoniterCodecCompilerImpl(
     maxArity: Int,
+    maxUntaggedUnionDepth: Int,
     flexibleCollectionsSupport: Boolean,
     infinitySupport: Boolean,
     hintMask: Option[HintMask],
@@ -35,6 +36,9 @@ private[smithy4s] case class JsoniterCodecCompilerImpl(
   type Aux[A] = JCodec[A]
 
   def withMaxArity(max: Int): JsoniterCodecCompiler = copy(maxArity = max)
+
+  def withMaxUntaggedUnionDepth(maxDepth: Int): JsoniterCodecCompiler =
+    copy(maxUntaggedUnionDepth = maxDepth)
 
   def withFieldFilter(
       fieldFilter: FieldFilter
@@ -61,6 +65,7 @@ private[smithy4s] case class JsoniterCodecCompilerImpl(
   def fromSchema[A](schema: Schema[A], cache: Cache): JCodec[A] = {
     val visitor = new SchemaVisitorJCodec(
       maxArity,
+      maxUntaggedUnionDepth,
       infinitySupport,
       flexibleCollectionsSupport,
       lenientTaggedUnionDecoding,
@@ -82,6 +87,8 @@ private[smithy4s] object JsoniterCodecCompilerImpl {
   val defaultJsoniterCodecCompiler: JsoniterCodecCompiler =
     JsoniterCodecCompilerImpl(
       maxArity = JsoniterCodecCompiler.defaultMaxArity,
+      maxUntaggedUnionDepth =
+        JsoniterCodecCompiler.defaultMaxUntaggedUnionDepth,
       fieldFilter = FieldFilter.Default,
       infinitySupport = false,
       flexibleCollectionsSupport = false,

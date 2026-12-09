@@ -656,6 +656,25 @@ class SchemaVisitorJCodecTests() extends FunSuite {
     expect.same(result.failed.get, untaggedUnionError)
   }
 
+  test("Untagged unions nested more than the maximum depth fail to decode") {
+    val codec =
+      Json.jsoniter.withMaxUntaggedUnionDepth(4).fromSchema(Expr.schema)
+    def nots(n: Int) = """{"not":""" * n + "1" + "}" * n
+
+    val result = readFromString[Expr](nots(3))(codec)
+    val tooDeep = Try(readFromString[Expr](nots(4))(codec))
+
+    expect.same(result, Expr.Not(Expr.Not(Expr.Not(Expr.Value(1)))))
+    expect.same(
+      tooDeep.failed.get,
+      PayloadError(
+        PayloadPath.parse(".not.not.not.not"),
+        "untaggedUnion",
+        "Untagged unions are nested more than 4 deep"
+      )
+    )
+  }
+
   test("Int Enum gets encoded/decoded correctly") {
     val jsonInt = "1"
     val int = writeToString[FaceCard](FaceCard.JACK)
