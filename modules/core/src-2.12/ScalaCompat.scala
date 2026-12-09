@@ -33,4 +33,9 @@ private[smithy4s] trait ScalaCompat {
   private[smithy4s] def unsafeWrapArray[A](array: Array[A]): IndexedSeq[A] =
     array.toIndexedSeq
 
+  // `VectorMap` does not exist in Scala 2.12.
+  private[smithy4s] def orderedMapBuilder[K, V]
+      : scala.collection.mutable.Builder[(K, V), Map[K, V]] =
+    scala.collection.immutable.ListMap.newBuilder[K, V]
+
 }

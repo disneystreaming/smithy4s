@@ -20,10 +20,11 @@ import smithy4s.Document
 import software.amazon.smithy.model.node._
 
 import java.util.function.BiConsumer
-import scala.collection.immutable.ListMap
 import scala.jdk.CollectionConverters._
 
 object NodeToDocument {
+
+  private object compat extends smithy4s.ScalaCompat
 
   def apply(node: Node): Document =
     return node.accept(new NodeVisitor[Document] { self =>
@@ -41,7 +42,7 @@ object NodeToDocument {
 
       def objectNode(x: ObjectNode): Document =
         Document.DObject {
-          val builder = ListMap.newBuilder[String, Document]
+          val builder = compat.orderedMapBuilder[String, Document]
           x.getMembers()
             .forEach(new BiConsumer[StringNode, Node] {
               def accept(key: StringNode, value: Node): Unit = {
