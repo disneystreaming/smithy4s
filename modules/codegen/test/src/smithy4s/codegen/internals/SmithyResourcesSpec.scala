@@ -68,7 +68,7 @@ final class SmithyResourcesSpec extends FunSuite {
           "mu.smithy",
           "omega.smithy",
           "zeta.smithy"
-        ).mkString("\n")
+        ).mkString(System.lineSeparator())
       )
     )
   }
