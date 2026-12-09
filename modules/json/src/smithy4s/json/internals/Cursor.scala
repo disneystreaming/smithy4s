@@ -20,6 +20,10 @@ package internals
 
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonReader
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonReaderException
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonWriter
+import com.github.plokhotnyuk.jsoniter_scala.core.ReaderConfig
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromArrayReentrant
 import smithy4s.codecs._
 
 private[internals] class Cursor private[internals] () {
@@ -32,6 +36,24 @@ private[internals] class Cursor private[internals] () {
     this.expecting = codec.expecting
     codec.decodeValue(this, in)
   }
+
+  // Decodes a copy of a value with its own reader, under this cursor.
+  def decodeCopy[A](
+      codec: JCodec[A],
+      bytes: Array[Byte],
+      config: ReaderConfig
+  ): A =
+    readFromArrayReentrant(bytes, config)(new JsonValueCodec[A] {
+      def decodeValue(in: JsonReader, default: A): A = decode(codec, in)
+      def encodeValue(x: A, out: JsonWriter): Unit = codec.encodeValue(x, out)
+      def nullValue: A = codec.nullValue
+    })
+
+  def pathLength: Int = top
+
+  // Drops the segments that a failed decoding left behind.
+  def truncatePath(length: Int): Unit =
+    while (top > length) pop()
 
   def under[A](segment: PayloadPath.Segment)(f: => A): A =
     segment match {

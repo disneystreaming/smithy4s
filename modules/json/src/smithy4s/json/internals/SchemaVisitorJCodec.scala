@@ -26,7 +26,6 @@ import alloy.Untagged
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonReader
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonWriter
 import com.github.plokhotnyuk.jsoniter_scala.core.ReaderConfig
-import com.github.plokhotnyuk.jsoniter_scala.core.readFromArrayReentrant
 import smithy.api.JsonName
 import smithy.api.Required
 import smithy.api.TimestampFormat
@@ -1257,16 +1256,14 @@ private[smithy4s] class SchemaVisitorJCodec(
       res.result()
     }
 
-    private[this] val copyHandlerList: Array[Array[Byte] => U] = {
-      val res = Array.newBuilder[Array[Byte] => U]
+    private[this] val copyHandlerList: Array[(Cursor, Array[Byte]) => U] = {
+      val res = Array.newBuilder[(Cursor, Array[Byte]) => U]
 
       def handler[A](alt: Alt[U, A]) = {
         val codec = apply(alt.schema)
-        (bytes: Array[Byte]) =>
+        (cursor: Cursor, bytes: Array[Byte]) =>
           alt.inject(
-            readFromArrayReentrant(bytes, untaggedAlternativeReaderConfig)(
-              codec
-            )
+            cursor.decodeCopy(codec, bytes, untaggedAlternativeReaderConfig)
           )
       }
 
@@ -1276,7 +1273,7 @@ private[smithy4s] class SchemaVisitorJCodec(
 
     def decodeValue(cursor: Cursor, in: JsonReader): U = {
       val z =
-        if (decodesCopies) decodeCopies(in.readRawValAsBytes())
+        if (decodesCopies) decodeCopies(cursor, in.readRawValAsBytes())
         else decodeFromMark(cursor, in)
       if (z != null) z
       else cursor.payloadError(this, "Could not decode untagged union")
@@ -1284,6 +1281,7 @@ private[smithy4s] class SchemaVisitorJCodec(
 
     private[this] def decodeFromMark(cursor: Cursor, in: JsonReader): U = {
       var z: U = null.asInstanceOf[U]
+      val pathLength = cursor.pathLength
       val len = handlerList.length
       var i = 0
       while (z == null && i < len) {
@@ -1294,22 +1292,25 @@ private[smithy4s] class SchemaVisitorJCodec(
         } catch {
           case _: Throwable =>
             in.rollbackToMark()
+            cursor.truncatePath(pathLength)
             i += 1
         }
       }
       z
     }
 
-    private[this] def decodeCopies(bytes: Array[Byte]): U = {
+    private[this] def decodeCopies(cursor: Cursor, bytes: Array[Byte]): U = {
       var z: U = null.asInstanceOf[U]
+      val pathLength = cursor.pathLength
       val len = copyHandlerList.length
       var i = 0
       while (z == null && i < len) {
         val handler = copyHandlerList(i)
         try {
-          z = handler(bytes)
+          z = handler(cursor, bytes)
         } catch {
           case _: Throwable =>
+            cursor.truncatePath(pathLength)
             i += 1
         }
       }

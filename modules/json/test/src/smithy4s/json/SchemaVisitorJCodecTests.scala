@@ -641,6 +641,11 @@ class SchemaVisitorJCodecTests() extends FunSuite {
     expect.same(result, Right(WithC(Double.PositiveInfinity, "foo")))
   }
 
+  test("Untagged union fails at its own path when no alternative matches") {
+    val result = Try(readFromString[UntaggedUnion]("""{"three":1}"""))
+    expect.same(result.failed.get, untaggedUnionError)
+  }
+
   test("Recursive untagged union is decoded") {
     val result = readFromString[Expr]("""{"not":{"not":1}}""")
     expect.same(result, Expr.Not(Expr.Not(Expr.Value(1))))
