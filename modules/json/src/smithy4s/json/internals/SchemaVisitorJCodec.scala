@@ -25,6 +25,7 @@ import alloy.PreserveKeyOrder
 import alloy.Untagged
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonReader
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonWriter
+import com.github.plokhotnyuk.jsoniter_scala.core.ReaderConfig
 import smithy.api.JsonName
 import smithy.api.Required
 import smithy.api.TimestampFormat
@@ -46,6 +47,7 @@ import scala.concurrent.duration._
 
 private[smithy4s] class SchemaVisitorJCodec(
     maxArity: Int,
+    maxUntaggedUnionDepth: Int,
     infinitySupport: Boolean,
     flexibleCollectionsSupport: Boolean,
     lenientTaggedUnionDecoding: Boolean,
@@ -54,6 +56,10 @@ private[smithy4s] class SchemaVisitorJCodec(
     fieldFilter: FieldFilter
 ) extends SchemaVisitor.Cached[JCodec] { self =>
   private val emptyMetadata: MMap[String, Any] = MMap.empty
+
+  // The errors of an untagged union's alternatives are discarded.
+  private val untaggedAlternativeReaderConfig: ReaderConfig =
+    ReaderConfig.withAppendHexDumpToParseException(false)
 
   private val allowJsonStringNumerics =
     lenientNumericDecoding || infinitySupport
@@ -1202,12 +1208,41 @@ private[smithy4s] class SchemaVisitorJCodec(
   )(dispatch: Alt.Dispatcher[U]): JCodec[U] =
     new TaggedUnionJCodec[U](alternatives)(dispatch, isLenient = true)
 
+  // Whether decoding the schema can set the reader's mark: an untagged or a
+  // discriminated union, a float or a double accepting infinity, or recursion,
+  // which isn't followed.
+  private def setsMark(schema: Schema[_]): Boolean = schema match {
+    case p: Schema.PrimitiveSchema[_] =>
+      infinitySupport && (p.tag == PFloat || p.tag == PDouble)
+    case c: Schema.CollectionSchema[f, a] => setsMark(c.member)
+    case m: Schema.MapSchema[f, k, v]   => setsMark(m.key) || setsMark(m.value)
+    case _: Schema.EnumerationSchema[_] => false
+    case s: Schema.StructSchema[_] =>
+      s.fields.exists(field => setsMark(field.schema))
+    case u: Schema.UnionSchema[_] =>
+      u.hints match {
+        case Untagged.hint(_) | Discriminated.hint(_) => true
+        case _ => u.alternatives.exists(alt => setsMark(alt.schema))
+      }
+    case o: Schema.OptionSchema[f, a]     => setsMark(o.underlying)
+    case b: Schema.BijectionSchema[a, b]  => setsMark(b.underlying)
+    case r: Schema.RefinementSchema[a, b] => setsMark(r.underlying)
+    case _: Schema.LazySchema[_]          => true
+  }
+
   private def untaggedUnion[U](
       alternatives: Vector[Alt[U, _]]
   )(dispatch: Alt.Dispatcher[U]): JCodec[U] = new JCodec[U] {
     def expecting: String = "untaggedUnion"
 
     override def canBeKey: Boolean = false
+
+    // A JsonReader holds a single mark. The alternatives are decoded from it,
+    // rolling back after each failure, unless one of them can set the mark too:
+    // then each alternative decodes its own copy of the value with its own
+    // reader, which is slower.
+    private[this] val decodesCopies: Boolean =
+      alternatives.exists(alt => setsMark(alt.schema))
 
     private[this] val handlerList: Array[(Cursor, JsonReader) => U] = {
       val res = Array.newBuilder[(Cursor, JsonReader) => U]
@@ -1218,12 +1253,40 @@ private[smithy4s] class SchemaVisitorJCodec(
           alt.inject(cursor.decode(codec, reader))
       }
 
-      alternatives.foreach(alt => res += handler(alt))
+      if (!decodesCopies) alternatives.foreach(alt => res += handler(alt))
       res.result()
     }
 
-    def decodeValue(cursor: Cursor, in: JsonReader): U = {
+    private[this] val copyHandlerList: Array[(Cursor, Array[Byte]) => U] = {
+      val res = Array.newBuilder[(Cursor, Array[Byte]) => U]
+
+      def handler[A](alt: Alt[U, A]) = {
+        val codec = apply(alt.schema)
+        (cursor: Cursor, bytes: Array[Byte]) =>
+          alt.inject(
+            cursor.decodeCopy(codec, bytes, untaggedAlternativeReaderConfig)
+          )
+      }
+
+      if (decodesCopies) alternatives.foreach(alt => res += handler(alt))
+      res.result()
+    }
+
+    def decodeValue(cursor: Cursor, in: JsonReader): U =
+      if (decodesCopies) {
+        val bytes = in.readRawValAsBytes()
+        cursor.decodeUntagged(this, alternatives, bytes, maxUntaggedUnionDepth)(
+          decoded(cursor, decodeCopies(cursor, bytes))
+        )
+      } else decoded(cursor, decodeFromMark(cursor, in))
+
+    private[this] def decoded(cursor: Cursor, z: U): U =
+      if (z != null) z
+      else cursor.payloadError(this, "Could not decode untagged union")
+
+    private[this] def decodeFromMark(cursor: Cursor, in: JsonReader): U = {
       var z: U = null.asInstanceOf[U]
+      val pathLength = cursor.pathLength
       val len = handlerList.length
       var i = 0
       while (z == null && i < len) {
@@ -1234,11 +1297,30 @@ private[smithy4s] class SchemaVisitorJCodec(
         } catch {
           case _: Throwable =>
             in.rollbackToMark()
+            cursor.truncatePath(pathLength)
             i += 1
         }
       }
-      if (z != null) z
-      else cursor.payloadError(this, "Could not decode untagged union")
+      z
+    }
+
+    private[this] def decodeCopies(cursor: Cursor, bytes: Array[Byte]): U = {
+      var z: U = null.asInstanceOf[U]
+      val pathLength = cursor.pathLength
+      val len = copyHandlerList.length
+      var i = 0
+      while (z == null && i < len) {
+        val handler = copyHandlerList(i)
+        try {
+          z = handler(cursor, bytes)
+        } catch {
+          case e: UntaggedUnionDepthError => throw e
+          case _: Throwable =>
+            cursor.truncatePath(pathLength)
+            i += 1
+        }
+      }
+      z
     }
 
     val precompiler = new smithy4s.schema.Alt.Precompiler[Writer] {

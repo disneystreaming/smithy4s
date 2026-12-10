@@ -40,6 +40,17 @@ trait JsoniterCodecCompiler extends CachedSchemaCompiler[JsonCodec] {
   def withMaxArity(max: Int): JsoniterCodecCompiler
 
   /**
+    * Changes the behaviour of the decoders so that they fail when untagged unions are nested
+    * more than a certain depth, counting the untagged unions that are decoded by trying each
+    * alternative on a copy of their value.
+    * Each of these levels decodes the value again, so this allows to protect against some
+    * DDOS attacks.
+    *
+    * Defaults to 64.
+    */
+  def withMaxUntaggedUnionDepth(maxDepth: Int): JsoniterCodecCompiler
+
+  /**
     * Configures the JSON encoder to use a custom [[smithy4s.schema.FieldFilter]],
     * allowing fine-grained control over which fields should be skipped during encoding.
     *
@@ -86,6 +97,8 @@ trait JsoniterCodecCompiler extends CachedSchemaCompiler[JsonCodec] {
 object JsoniterCodecCompiler {
 
   val defaultMaxArity: Int = 1024
+
+  val defaultMaxUntaggedUnionDepth: Int = 64
 
   val defaultHintMask: HintMask =
     HintMask(

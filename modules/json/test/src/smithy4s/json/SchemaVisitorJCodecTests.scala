@@ -19,6 +19,7 @@ package json
 
 import alloy.Discriminated
 import alloy.JsonUnknown
+import alloy.Untagged
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString => _, _}
 import munit.FunSuite
 import smithy.api.Default
@@ -550,6 +551,171 @@ class SchemaVisitorJCodecTests() extends FunSuite {
 
     expect.same(oneRes, UntaggedUnion.ThreeCase(Three("three_value")))
     expect.same(twoRes, UntaggedUnion.FourCase(Four(4)))
+  }
+
+  private val intOrBoolean: Schema[Either[Int, Boolean]] =
+    Schema.either(int, boolean).addHints(Untagged())
+
+  case class WithB[A](inner: A, b: Int)
+  case class WithC[A](inner: A, c: String)
+  type WithBOrWithC[A] = Either[WithB[A], WithC[A]]
+
+  private def withBOrWithC[A](inner: Schema[A]): Schema[WithBOrWithC[A]] = {
+    val withB = struct(
+      inner.required[WithB[A]]("inner", _.inner),
+      int.required[WithB[A]]("b", _.b)
+    )(WithB[A](_, _))
+    val withC = struct(
+      inner.required[WithC[A]]("inner", _.inner),
+      string.required[WithC[A]]("c", _.c)
+    )(WithC[A](_, _))
+    Schema.either(withB, withC).addHints(Untagged())
+  }
+
+  implicit val nestedUntaggedSchema
+      : Schema[WithBOrWithC[Either[Int, Boolean]]] =
+    withBOrWithC(intOrBoolean)
+
+  implicit val nestedDiscriminatedSchema
+      : Schema[WithBOrWithC[Either[Baz, Bin]]] =
+    withBOrWithC(eitherBazBinSchema)
+
+  sealed trait Expr
+  object Expr {
+    case class Not(not: Expr) extends Expr
+    case class Value(value: Int) extends Expr
+
+    implicit val schema: Schema[Expr] = recursive {
+      val not = struct(schema.required[Not]("not", _.not))(Not.apply)
+      val value = int.biject(Value(_))(_.value)
+      union(not.oneOf[Expr]("not"), value.oneOf[Expr]("value")) {
+        case _: Not   => 0
+        case _: Value => 1
+      }.addHints(Untagged())
+    }
+  }
+
+  sealed trait Node
+  object Node {
+    case class A(x: Node, a: Int) extends Node
+    case class B(x: Node, b: Int) extends Node
+    case class Leaf(value: Int) extends Node
+  }
+
+  private val untaggedUnionError =
+    PayloadError(
+      PayloadPath.root,
+      "untaggedUnion",
+      "Could not decode untagged union"
+    )
+
+  test(
+    "Untagged union decodes an alternative after one that decoded a nested untagged union"
+  ) {
+    val result = readFromString[WithBOrWithC[Either[Int, Boolean]]](
+      """{"inner":1,"c":"foo"}"""
+    )
+    expect.same(result, Right(WithC(Left(1), "foo")))
+  }
+
+  test("Untagged union fails to decode an invalid nested untagged union") {
+    val result = Try(
+      readFromString[WithBOrWithC[Either[Int, Boolean]]](
+        """{"inner":"foo","c":"foo"}"""
+      )
+    )
+    expect.same(result.failed.get, untaggedUnionError)
+  }
+
+  test(
+    "Untagged union decodes an alternative after one that decoded a discriminated union"
+  ) {
+    val result = readFromString[WithBOrWithC[Either[Baz, Bin]]](
+      """{"inner":{"type":"left","str":"foo"},"c":"foo"}"""
+    )
+    expect.same(result, Right(WithC(Left(Baz("foo")), "foo")))
+  }
+
+  test(
+    "Untagged union decodes an alternative after one that decoded an infinite double"
+  ) {
+    val codec = Json.jsoniter
+      .withInfinitySupport(true)
+      .fromSchema(withBOrWithC(double))
+    val result = readFromString[WithBOrWithC[Double]](
+      """{"inner":"Infinity","c":"foo"}"""
+    )(codec)
+    expect.same(result, Right(WithC(Double.PositiveInfinity, "foo")))
+  }
+
+  test("Untagged union fails at its own path when no alternative matches") {
+    val result = Try(readFromString[UntaggedUnion]("""{"three":1}"""))
+    expect.same(result.failed.get, untaggedUnionError)
+  }
+
+  test("Recursive untagged union is decoded") {
+    val result = readFromString[Expr]("""{"not":{"not":1}}""")
+    expect.same(result, Expr.Not(Expr.Not(Expr.Value(1))))
+  }
+
+  test("Recursive untagged union fails to decode an invalid nested value") {
+    val result = Try(readFromString[Expr]("""{"not":{"not":"foo"}}"""))
+    expect.same(result.failed.get, untaggedUnionError)
+  }
+
+  test(
+    "Untagged union alternatives that share a nested value don't decode it again at every level"
+  ) {
+    var leaves = 0
+    lazy val node: Schema[Node] = recursive {
+      val a = struct(
+        node.required[Node.A]("x", _.x),
+        int.required[Node.A]("a", _.a)
+      )(Node.A.apply)
+      val b = struct(
+        node.required[Node.B]("x", _.x),
+        int.required[Node.B]("b", _.b)
+      )(Node.B.apply)
+      val leaf = int.biject { i => leaves += 1; Node.Leaf(i) }(_.value)
+      union(a.oneOf[Node]("a"), b.oneOf[Node]("b"), leaf.oneOf[Node]("leaf")) {
+        case _: Node.A    => 0
+        case _: Node.B    => 1
+        case _: Node.Leaf => 2
+      }.addHints(Untagged())
+    }
+    def leavesDecoded(codec: JsonCodec[Node], levels: Int): Int = {
+      leaves = 0
+      val json = """{"x":""" * levels + "1" + "}" * levels
+      val result = Try(readFromString[Node](json)(codec))
+      expect.same(result.failed.get, untaggedUnionError)
+      leaves
+    }
+    // Without a cache, each reference to the recursive schema has its own copy
+    // of the union, which decodes the value once.
+    val uncached = Json.jsoniter.fromSchema(node)
+    val cached = Json.jsoniter.fromSchema(node, Json.jsoniter.createCache())
+
+    expect.same(leavesDecoded(uncached, 10), leavesDecoded(uncached, 5))
+    expect.same(leavesDecoded(cached, 10), 1)
+  }
+
+  test("Untagged unions nested more than the maximum depth fail to decode") {
+    val codec =
+      Json.jsoniter.withMaxUntaggedUnionDepth(4).fromSchema(Expr.schema)
+    def nots(n: Int) = """{"not":""" * n + "1" + "}" * n
+
+    val result = readFromString[Expr](nots(3))(codec)
+    val tooDeep = Try(readFromString[Expr](nots(4))(codec))
+
+    expect.same(result, Expr.Not(Expr.Not(Expr.Not(Expr.Value(1)))))
+    expect.same(
+      tooDeep.failed.get,
+      PayloadError(
+        PayloadPath.parse(".not.not.not.not"),
+        "untaggedUnion",
+        "Untagged unions are nested more than 4 deep"
+      )
+    )
   }
 
   test("Int Enum gets encoded/decoded correctly") {
