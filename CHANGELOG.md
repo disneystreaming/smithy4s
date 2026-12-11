@@ -6,6 +6,7 @@ When adding entries, please treat them as if they could end up in a release any 
 Thank you!
 
 # 0.19.15
+- Fix `@length` on strings and string enums to count code points instead of UTF-16 chars, as smithy-java does, in [#2049](https://github.com/disneystreaming/smithy4s/pull/2049), fixing [#1260](https://github.com/disneystreaming/smithy4s/issues/1260). A character outside the Basic Multilingual Plane, such as an emoji, used to count as two.
 
 - aws: Fix the credentials file reader reporting "Profile `default` was not found" for a `[default]` profile that is present, in [#2027](https://github.com/disneystreaming/smithy4s/pull/2027) ([#2007](https://github.com/disneystreaming/smithy4s/issues/2007)). Requesting the default profile by name (e.g. `AWS_PROFILE=default`) always failed. Parsing is stricter and more precise too: values containing `=` (such as base64 session tokens) are no longer truncated at the first `=`, and a line that is neither a profile header nor a `key = value` pair now fails with its line number. Previously such a line failed with a generic "Unable to parse" error or, before any profile header, a `MatchError`. Errors about a missing key now name the profile.
 
