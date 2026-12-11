@@ -7,6 +7,7 @@ Thank you!
 
 # 0.19.15
 - Fix `@length` on strings and string enums to count code points instead of UTF-16 chars, as smithy-java does, in [#2049](https://github.com/disneystreaming/smithy4s/pull/2049), fixing [#1260](https://github.com/disneystreaming/smithy4s/issues/1260). A character outside the Basic Multilingual Plane, such as an emoji, used to count as two.
+- codegen: Write the `META-INF/smithy/manifest` resource in a stable order. Smithy files found in a spec directory were listed in the order the filesystem returned them, which differs between machines (e.g. macOS and Linux), and lines were joined with the platform's line separator. The same inputs could therefore produce different resource bytes on different machines, which defeated build caches keyed on content (such as sbt 2's remote cache). The files are now sorted by path and the lines are always joined with `\n`, in [#2045](https://github.com/disneystreaming/smithy4s/pull/2045).
 
 # 0.19.14
 - codegen: Render typeclass instances (from `@typeclass` traits) in a stable order, sorted by the typeclass trait's shape id. They used to be rendered in hash-map order, which changed between JVM runs because trait hash codes depend on an enum's identity hash, so a shape with more than one typeclass trait could produce different code from the same model. That defeated build caches keyed on the generated sources.
