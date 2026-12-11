@@ -2,7 +2,7 @@
 title: Hint Bindings
 ---
 
-**Introduced in Smithy4s version `0.18.43` as opt-in behavior. Without opting in to this behavior, your generated code will remain the same as before.**
+**Introduced in Smithy4s version `0.18.43` as opt-in behavior. As of `0.19`, hints for traits from the Smithy Prelude (`smithy.api`) and Alloy (`alloy`) namespaces, and namespaces nested under them, are always rendered as dynamic bindings (with the exception of constraint traits, which remain static). The configuration below lets you extend this behavior to other traits and namespaces.**
 
 ## Configuration
 
@@ -31,13 +31,13 @@ __Note, it is likely that you will want to use the [smithy apply syntax](https:/
 
 ### Metadata Based
 
-If you want to enable dynamic hint bindings for an entire namespace, you can do so with the `smithy4sRenderDynamicHintNamespacePatterns` metadata key. For example, if we want to render all instances of traits from `foo` namespace as dynamic, we'd set the following:
+If you want to enable dynamic hint bindings for an entire namespace, you can do so with the `smithy4sRenderDynamicHintNamespacePatterns` metadata key. For example, if we want to render all instances of traits from the `foo` namespace, and any namespaces nested under it, as dynamic, we'd set the following:
 
 ```smithy
-metadata smithy4sRenderDynamicHintNamespacePatterns = ["foo.*"]
+metadata smithy4sRenderDynamicHintNamespacePatterns = ["foo", "foo.*"]
 ```
 
-Note that this will set any namespaces under `foo` as dynamic as well. So `foo.bar`, for example, would also be rendered as dynamic, but `food` would not. You can use other patterns, consider the following examples:
+Note that `foo.*` only matches namespaces nested under `foo` (such as `foo.bar`), not `foo` itself, which is why `foo` is listed separately. Neither pattern matches `food`. You can use other patterns, consider the following examples:
 
 - `a.b.c` - exact match, will match only `a.b.c`
 - `a.b.*` - will match `a.b` followed with some segments.

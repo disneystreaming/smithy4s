@@ -58,7 +58,7 @@ As a convenience, Smithy4s provides `mapErrors` and `flatMapErrors` methods, tha
 In particular, the smithy4s interpreters raise specific errors when they fail to decode http requests. The `mapErrors` and `flatMapErrors` methods can be used to ensure that a specified error is returned by your service:
 
 ```scala
-myRoutes.mapErrors{
+SimpleRestJsonBuilder.routes(HelloWorldImpl).mapErrors{
   case e: PayloadError => MyClientError(...)
 }.resource
 ```
@@ -66,7 +66,7 @@ myRoutes.mapErrors{
 You can also observe errors that are raised along the route, and log them or perform some other effect. For example, you can log errors like this:
 
 ```scala
-myRoutes.onError{
+SimpleRestJsonBuilder.routes(HelloWorldImpl).onError{
   case e: PayloadError => 
     IO.println(s"payload error logged ${e.getMessage}")
 }.resource

@@ -34,7 +34,7 @@ Let's say you decided to build a service that uses [AWS Comprehend](https://docs
 You start with the [smithy4s.g8 template](https://github.com/disneystreaming/smithy4s.g8/), and, following the [AWS support documentation](../../03-protocols/03-aws/01-aws.md), instruct Smithy4s plugin to generate you a client SDK for Comprehend:
 
 ```scala
-    smithy4sAwsSpecs ++= Seq(AWS.comprehend)
+    smithy4sAwsSpecEntries ++= Seq(AWS.comprehend)
 ```
 
 As you run `compile` in your build tool, you can see that there are 428 files being compiled. Uh-oh.

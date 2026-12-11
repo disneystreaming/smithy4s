@@ -170,7 +170,7 @@ curl -X 'POST' \
 Running this `curl` will cause the following to print out to the console:
 
 ```
-REQUEST_INFO: RequestInfo(Some(application/json),Some(Chrome/103.0.0.0))
+REQUEST_INFO: RequestInfo(application/json,Chrome/103.0.0.0)
 ```
 
 ## Alternative Methods

@@ -111,7 +111,7 @@ For mill 0.12.x it is necessary to force manually correct mill binary version fo
 :::
 
 ```scala
-import $ivy`com.disneystreaming.smithy4s::smithy4s-mill-codegen-plugin_mill0.12:@VERSION@`
+import $ivy.`com.disneystreaming.smithy4s::smithy4s-mill-codegen-plugin_mill0.12:@VERSION@`
 ```
 
 By default, the plugin will look for Smithy files under the `$MY_MODULE/smithy` directory. The generated code ends up in `out/$MY_MODULE/smithy4sOutputDir.dest/scala/`, again, by default. Code generation happens automatically before you `compile` the module. The paths are configurable via the `smithy4sInputDirs` and `smithy4sOutputDir` tasks.

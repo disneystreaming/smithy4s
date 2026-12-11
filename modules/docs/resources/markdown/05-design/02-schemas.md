@@ -104,7 +104,7 @@ object Foo extends smithy4s.ShapeTag.Companion[Foo] {
 
   implicit val schema: smithy4s.Schema[Foo] = struct(
     int.required[Foo]("a", _.a),
-    string.optional[Foo]("b", _.b).addHints(smithy.api.Length(Some(1), None))
+    string.validated(smithy.api.Length(min = Some(1L), max = None)).optional[Foo]("b", _.b)
   ){
     Foo.apply
   }.withId(id)
@@ -122,7 +122,7 @@ The labels are there to cater to serialisation mechanisms like JSON or XML, wher
 
 Conversely, the constructor is used for deserialisation, which involves reconstructing the data after all of its component values have been successfully deserialised.
 
-Another detail is the presence of the `addHints` call on field labelled with `b`. This is due to the presence of the `length` trait (from the `smithy.api` namespace, aka the prelude) on the corresponding `b` member of the smithy `Foo` shape.
+Another detail is the presence of the `validated` call on field labelled with `b`. This is due to the presence of the `length` trait (from the `smithy.api` namespace, aka the prelude) on the corresponding `b` member of the smithy `Foo` shape.
 
 #### Note related to `optional` and `required`
 
@@ -164,10 +164,10 @@ import smithy4s.schema.Schema._
 
 sealed trait Bar extends scala.Product with scala.Serializable
 object Bar extends smithy4s.ShapeTag.Companion[Bar] {
-  val id: smithy4s.ShapeId = smithy4s.ShapeId("foobar", "Bar")
+  val id: smithy4s.ShapeId = smithy4s.ShapeId("example", "Bar")
 
-  case class ACase(a: Int) extends Bar
-  case class BCase(b: String) extends Bar
+  case class ACase(a: Int) extends Bar { final def $ordinal: Int = 0 }
+  case class BCase(b: String) extends Bar { final def $ordinal: Int = 1 }
 
   object ACase {
     val hints: smithy4s.Hints = smithy4s.Hints.empty
@@ -180,12 +180,11 @@ object Bar extends smithy4s.ShapeTag.Companion[Bar] {
     val alt = schema.oneOf[Bar]("b")
   }
 
-  implicit val schema: smithy4s.Schema[Bar] = union(
+  implicit val schema: smithy4s.Schema[Bar] = union[Bar](
     ACase.alt,
     BCase.alt,
   ){
-    case _: ACase => 0
-    case _: BCase => 1
+    _.$ordinal
   }.withId(id)
 }
 ```
@@ -202,7 +201,7 @@ Much like a `field`, an `alt` contains a label, and can carry hints. But unlike 
 This is useful for de-serialisation, when, after successfully de-serialising a member of a union, you need to inject it into the ADT to return the expected type.
 
 As for the union's schema, it is somewhat similar to the structure's, in that it references all its alternatives.
-But instead of a structure's constructor, we have a dispatch function instead, which contains a pattern match against all the possible members, and dispatches the "down-casted" value to its corresponding ordinal, allowing to recover the corresponding alternative.
+But instead of a structure's constructor, we have a dispatch function instead, which maps each value to the ordinal of its member (via the `$ordinal` method generated on each case class), allowing to recover the corresponding alternative.
 This is useful for serialisation, when the behaviour of the alternatives can only be applied to values of the corresponding type: "if my ADT is an A, then I serialise the A, and add a discriminating tag to the serialised A".
 
 ### Named simple shapes
@@ -221,10 +220,10 @@ Smithy4s translates this to a Scala **newtype**: a zero-overhead wrapper for the
 package example
 
 object MyInt extends Newtype[Int] {
-  val id: smithy4s.ShapeId = smithy4s.ShapeId("foobar", "MyInt")
+  val id: smithy4s.ShapeId = smithy4s.ShapeId("example", "MyInt")
   val hints: smithy4s.Hints = smithy4s.Hints.empty
   val underlyingSchema: smithy4s.Schema[Int] = int.withId(id).addHints(hints)
-  implicit val schema: smithy4s.Schema[MyInt] = bijection(underlyingSchema, MyInt(_), (_: MyInt).value)
+  implicit val schema: smithy4s.Schema[MyInt] = bijection(underlyingSchema, asBijection)
 }
 ```
 
@@ -272,7 +271,7 @@ object IntList extends Newtype[List[Int]] {
   val id: smithy4s.ShapeId = smithy4s.ShapeId("example", "IntList")
   val hints: smithy4s.Hints = smithy4s.Hints.empty
   val underlyingSchema: smithy4s.Schema[List[Int]] = list(int).withId(id).addHints(hints)
-  implicit val schema: smithy4s.Schema[IntList] = bijection(underlyingSchema, IntList(_), (_: IntList).value)
+  implicit val schema: smithy4s.Schema[IntList] = bijection(underlyingSchema, asBijection)
 }
 ```
 
@@ -333,7 +332,7 @@ intEnum Numbers {
 The corresponding generated Scala-code is :
 
 ```scala
-sealed abstract class Numbers(_stringValue: String, _name: String, _intValue: Int, _hints: Hints) extends Enumeration.Value {
+sealed abstract class Numbers(_name: String, _stringValue: String, _intValue: Int, _hints: Hints) extends Enumeration.Value {
   override type EnumType = Numbers
   override val name: String = _name
   override val stringValue: String = _stringValue
@@ -354,7 +353,7 @@ object Numbers extends Enumeration[Numbers] with ShapeTag.Companion[Numbers] {
     ONE,
     TWO,
   )
-  implicit val schema: Schema[Numbers] = stringEnumeration(values).withId(id).addHints(hints)
+  implicit val schema: Schema[Numbers] = intEnumeration(values).withId(id).addHints(hints)
 }
 ```
 
@@ -385,9 +384,9 @@ import smithy4s.Schema
 import smithy4s.ShapeId
 import smithy4s.ShapeTag
 import smithy4s.schema.EnumTag
-import smithy4s.schema.Schema.enumeration
+import smithy4s.schema.Schema.openIntEnumeration
 
-sealed abstract class OpenNums(_stringValue: String, _name: String, _intValue: Int, _hints: Hints) extends Enumeration.Value {
+sealed abstract class OpenNums(_name: String, _stringValue: String, _intValue: Int, _hints: Hints) extends Enumeration.Value {
   override type EnumType = OpenNums
   override val name: String = _name
   override val stringValue: String = _stringValue
@@ -409,11 +408,13 @@ object OpenNums extends Enumeration[OpenNums] with ShapeTag.Companion[OpenNums] 
 
   val $unknown: Int => OpenNums = $Unknown(_)
 
+  def fromIntOrUnknown(i: Int): OpenNums = fromOrdinal(i).getOrElse($unknown(i))
+
   val values: List[OpenNums] = List(
     ONE,
     TWO,
   )
-  implicit val schema: Schema[OpenNums] = openStringEnumeration(values, $unknown).withId(id).addHints(hints)
+  implicit val schema: Schema[OpenNums] = openIntEnumeration(values, $unknown).withId(id).addHints(hints)
 }
 ```
 

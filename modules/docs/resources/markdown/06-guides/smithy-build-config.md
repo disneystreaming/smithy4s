@@ -47,7 +47,13 @@ Compile / smithyBuild := Def.uncached {
 It can also be configured in Mill:
 
 ```scala
+// Mill 0.11.x / 0.12.x
 override def smithyBuild = Some(PathRef(millSourcePath / "smithy-build.json"))
+
+// Mill 1.x: the file must be tracked as a task input
+override def smithyBuild = Task.Input {
+  Some(PathRef(moduleDir / "smithy-build.json"))
+}
 ```
 
 Or, if you are using codegen directly via the command line tool, it can be passed via the argument `--smithy-build ./smithy-build.json`.
