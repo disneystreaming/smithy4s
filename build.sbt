@@ -27,6 +27,11 @@ ThisBuild / resolvers += Resolver.sonatypeCentralSnapshots
 
 Global / onChangedBuildSource := ReloadOnSourceChanges
 
+// Silence binary compatibility warnings for test-interface in Scala Native 0.5.x series
+// has to include _native suffix due to https://github.com/sbt/sbt/issues/7140
+ThisBuild / libraryDependencySchemes +=
+  "org.scala-native" %% "test-interface_native0.5" % VersionScheme.Always
+
 import Smithy4sBuildPlugin._
 
 val latest2ScalaVersions = List(Scala213, Scala3)
@@ -166,22 +171,15 @@ val weaverDeps = Def.setting {
     // workaround for a linking issue on Native. Appears to be related to Weaver's shading of the munit-diff dependency
     // (the linker issue mentions weaver's own sources bringing in a missing definition in munit.diff).
     // Hopefully this can be removed once we've moved to Scala Native 0.5 and there's only a single Munit version in the build.
-    Dependencies.MunitV1.diff.value % Test
+    Dependencies.Munit.diff.value % Test
   )
 }
 
 val munitDeps = Def.setting {
-  if (virtualAxes.value.contains(VirtualAxis.native)) {
-    Seq(
-      Dependencies.MunitMilestone.core.value % Test,
-      Dependencies.MunitMilestone.scalacheck.value % Test
-    )
-  } else {
-    Seq(
-      Dependencies.Munit.core.value % Test,
-      Dependencies.Munit.scalacheck.value % Test
-    )
-  }
+  Seq(
+    Dependencies.Munit.core.value % Test,
+    Dependencies.Munit.scalacheck.value % Test
+  )
 }
 
 /**
@@ -306,6 +304,26 @@ lazy val core = projectMatrix
       // originating in an Alloy update that removed ProtoCompactOffsetDateTime
       ProblemFilters.exclude[MissingClassProblem](
         "alloy.proto.ProtoCompactOffsetDateTime$"
+      ),
+      // smithy update changed the shape of the generated smithy.api.Cors trait
+      ProblemFilters.exclude[DirectMissingMethodProblem](
+        "smithy.api.Cors.apply"
+      ),
+      ProblemFilters.exclude[DirectMissingMethodProblem](
+        "smithy.api.Cors.copy"
+      ),
+      ProblemFilters.exclude[DirectMissingMethodProblem](
+        "smithy.api.Cors.this"
+      ),
+      // smithy update changed the shape of the generated smithy.waiters.Acceptor trait
+      ProblemFilters.exclude[DirectMissingMethodProblem](
+        "smithy.waiters.Acceptor.apply"
+      ),
+      ProblemFilters.exclude[DirectMissingMethodProblem](
+        "smithy.waiters.Acceptor.copy"
+      ),
+      ProblemFilters.exclude[DirectMissingMethodProblem](
+        "smithy.waiters.Acceptor.this"
       )
     )
   )
@@ -446,7 +464,10 @@ lazy val codegen = projectMatrix
   .in(file("modules/codegen"))
   .enablePlugins(BuildInfoPlugin)
   .dependsOn(protocol)
-  .jvmPlatform(buildtimejvmScala2Versions, jvmDimSettings)
+  .jvmPlatform(
+    buildtimejvmScala2Versions :+ Scala3,
+    jvmDimSettings
+  )
   .settings(
     buildInfoKeys := Seq[BuildInfoKey](
       version,
@@ -456,7 +477,21 @@ lazy val codegen = projectMatrix
       "alloyOrg" -> Dependencies.Alloy.org,
       "alloyVersion" -> Dependencies.Alloy.alloyVersion,
       "smithy4sOrg" -> organization.value,
-      "protocolArtifactName" -> "smithy4s-protocol"
+      "protocolArtifactName" -> "smithy4s-protocol",
+      // The transitive module coordinates ("org:name") present on the codegen
+      // classpath. At runtime these are what the sbt/mill plugin classloader (the
+      // parent of the model-loading URLClassLoader) already provides. ModelLoader
+      // uses this list to drop duplicate copies of these modules from the child
+      // classloader, which would otherwise split a package across two loaders and
+      // break package-private access (e.g. smithy's IncludeClosures extending the
+      // package-private BackwardCompatHelper). See ModelLoader.dropParentProvidedJars.
+      BuildInfoKey.map(Runtime / managedClasspath) { case (_, cp) =>
+        "codegenDependencies" -> cp
+          .flatMap(_.get(sbt.Keys.moduleID.key))
+          .map(m => s"${m.organization}:${m.name}")
+          .distinct
+          .toList
+      }
     ),
     buildInfoPackage := "smithy4s.codegen",
     libraryDependencies ++= Seq(
@@ -470,14 +505,29 @@ lazy val codegen = projectMatrix
       Dependencies.Circe.core.value,
       Dependencies.Circe.parser.value,
       Dependencies.Circe.generic.value,
-      Dependencies.collectionsCompat.value,
-      "org.scala-lang" % "scala-reflect" % scalaVersion.value,
-      "io.get-coursier" %% "coursier" % "2.1.24",
+      Dependencies.CoursierInterface.core,
       Dependencies.Mima.core % Test
     ),
+    libraryDependencies ++= {
+      if (scalaVersion.value.startsWith("2."))
+        Seq(
+          "org.scala-lang" % "scala-reflect" % scalaVersion.value,
+          Dependencies.collectionsCompat.value
+        )
+      else Seq.empty
+    },
     libraryDependencies ++= munitDeps.value,
     scalacOptions := scalacOptions.value
-      .filterNot(Seq("-Ywarn-value-discard", "-Wvalue-discard").contains),
+      .filterNot(Seq("-Ywarn-value-discard", "-Wvalue-discard").contains) ++ {
+      if (scalaVersion.value.startsWith("3."))
+        Seq(
+          "-Wconf:msg=class EnumTrait in package:silent",
+          "-Wconf:msg=class SetShape in package:silent",
+          // Scala 2.12 does not support the Scala 3 varargs syntax
+          "-Wconf:msg=is no longer supported for vararg splices:silent"
+        )
+      else Seq.empty
+    },
     bloopEnabled := true,
     Compile / sourceGenerators += {
       sourceManaged
@@ -511,14 +561,44 @@ lazy val `codegen-cli` = projectMatrix
  */
 lazy val codegenPlugin = (projectMatrix in file("modules/codegen-plugin"))
   .enablePlugins(SbtPlugin)
-  .dependsOn(codegen)
   .jvmPlatform(
-    scalaVersions = List(Scala212),
-    jvmDimSettings
+    List(Scala212),
+    Seq.empty[VirtualAxis],
+    (p: Project) => p.settings(jvmDimSettings).dependsOn(codegen.jvm(Scala212))
+  )
+  .jvmPlatform(
+    List(Scala38),
+    Seq.empty[VirtualAxis],
+    (p: Project) =>
+      p.settings(jvmDimSettings).dependsOn(codegen.jvm(Scala3))
   )
   .settings(
     name := "sbt-codegen",
     sbtPlugin := true,
+    (pluginCrossBuild / sbtVersion) := {
+      scalaBinaryVersion.value match {
+        case "2.12" => "1.12.4"
+        // 2.0.4 fixes Def.declareOutput inside loops over dynamic outputs:
+        // https://github.com/sbt/sbt/pull/9492
+        case _ => "2.0.4"
+      }
+    },
+    libraryDependencies += {
+      scalaBinaryVersion.value match {
+        case "2.12" => "com.github.sbt" % "sbt2-compat_2.12_1.0" % "0.1.0"
+        case _      => "com.github.sbt" % "sbt2-compat_sbt2_3" % "0.1.0"
+      }
+    },
+    conflictWarning := {
+      if (scalaBinaryVersion.value == "3") ConflictWarning.disable
+      else conflictWarning.value
+    },
+    Compile / scalacOptions ++= {
+      scalaBinaryVersion.value match {
+        case "2.12" => Seq("-Xsource:3")
+        case _      => Seq("-Wconf:msg=unused import:s")
+      }
+    },
     scriptedLaunchOpts := {
       scriptedLaunchOpts.value ++
         Seq("-Xmx1G", "-Dplugin.version=" + version.value)
@@ -526,7 +606,7 @@ lazy val codegenPlugin = (projectMatrix in file("modules/codegen-plugin"))
     Compile / unmanagedSources / excludeFilter := { f =>
       Glob("**/sbt-test/**").matches(f.toPath)
     },
-    libraryDependencies += Dependencies.MunitV1.diff.value,
+    libraryDependencies += Dependencies.Munit.diff.value,
     publishLocal := {
       // make sure that core and codegen are published before the
       // plugin is published
@@ -538,10 +618,11 @@ lazy val codegenPlugin = (projectMatrix in file("modules/codegen-plugin"))
         (core.jvm(Scala3) / publishLocal).value,
         (dynamic.jvm(Scala213) / publishLocal).value,
         (codegen.jvm(Scala213) / publishLocal).value,
-        (core.jvm(Scala3) / publishLocal).value,
 
-        // for sbt
+        // for sbt 1.x
         (codegen.jvm(Scala212) / publishLocal).value,
+        // for sbt 2.x
+        (codegen.jvm(Scala3) / publishLocal).value,
         (protocolJvm / publishLocal).value
       )
       publishLocal.value
@@ -570,6 +651,7 @@ lazy val millCodegenPlugin = projectMatrix
         (core.jvm(Scala3) / publishLocal).value,
         (dynamic.jvm(Scala213) / publishLocal).value,
         (codegen.jvm(Scala213) / publishLocal).value,
+        (codegen.jvm(Scala3) / publishLocal).value,
 
         // for mill
         (protocolJvm / publishLocal).value
@@ -579,8 +661,7 @@ lazy val millCodegenPlugin = projectMatrix
     Test / test := (Test / test).dependsOn(publishLocal).value,
     libraryDependencies ++= munitDeps.value
   )
-  .millPlatforms(Scala213, millVersions)
-  .dependsOn(codegen)
+  .millPlatforms(Scala213, millVersions, codegen)
 
 lazy val decline = (projectMatrix in file("modules/decline"))
   .settings(
@@ -810,7 +891,7 @@ lazy val protobuf = projectMatrix
         )
       else
         Seq(
-          "com.thesamet.scalapb" %%% "protobuf-runtime-scala" % "0.8.14"
+          "com.thesamet.scalapb" %%% "scalapb-runtime" % scalapb.compiler.Version.scalapbVersion
         )
     },
     Test / fork := virtualAxes.value.contains(VirtualAxis.jvm)
@@ -1064,7 +1145,9 @@ lazy val bootstrapped = projectMatrix
       "weather",
       "smithy4s.example.product",
       "smithy4s.example.reservedNameOverride",
-      "smithy4s.example.bincompat"
+      "smithy4s.example.bincompat",
+      "pkg.remapping",
+      "pkg.remapping.nested"
     ),
     smithySpecs := IO.listFiles(
       (ThisBuild / baseDirectory).value / "sampleSpecs"

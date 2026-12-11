@@ -55,19 +55,56 @@ import scala.jdk.CollectionConverters._
 import scala.util.Try
 
 import Type.Alias
+import smithy4s.codegen.CodegenRecord
 import smithy4s.meta.BincompatFriendlyTrait
 import smithy4s.meta.BincompatAddedTrait
 
 private[codegen] object SmithyToIR {
+
+  /** Members that Smithy added to prelude (`smithy.api`) structures that smithy4s
+    * generates, which we deliberately skip during codegen.
+    *
+    * These structures were published by smithy4s as case classes before the
+    * member existed; rendering the new member would change the generated class's
+    * shape (constructor, `apply`, schema) and break binary compatibility. Since
+    * Smithy's prelude shapes are immutable we can't annotate them in the model,
+    * so we drop the members here instead — both when generating the class itself
+    * and when generating typed hints that reference it (both go through
+    * [[SmithyToIR.ShapeExt.fields]]). The trade-off is that smithy4s does not
+    * surface these (niche) prelude-trait fields.
+    */
+  private val skippedPreludeMembers: Set[ShapeId] = Set(
+    // `@idempotent` became a structure (gained `exists`/`notFound`) in Smithy 1.74.0.
+    ShapeId.from("smithy.api#idempotent$exists"),
+    ShapeId.from("smithy.api#idempotent$notFound"),
+    // `@unstable` gained `featureId` in Smithy 1.74.0.
+    ShapeId.from("smithy.api#unstable$featureId")
+  )
 
   def apply(
       model: Model,
       namespace: String
   ): CompilationUnit = {
     val smithyToIR = new SmithyToIR(model, namespace)
-    PostProcessor(
-      CompilationUnit(namespace, smithyToIR.allDecls, smithyToIR.rendererConfig)
+    val localConfig = PackageConfig.load(model.getMetadata().asScala.toMap)
+    // Collect rendered-package mappings from upstream smithy4sGenerated manifests so
+    // that Type.Ref nodes referencing already-generated namespaces resolve to the
+    // correct Scala package name even across jar boundaries.
+    val upstreamMappings: Map[String, String] =
+      CodegenRecord
+        .recordsFromModel(model)
+        .map(_.renderedPackages)
+        .foldLeft(Map.empty[String, String])(_ ++ _)
+    // Local mappings (from this module's smithy4sCodegen metadata) take precedence.
+    val packageConfig =
+      localConfig.copy(mappings = upstreamMappings ++ localConfig.mappings)
+    val raw = CompilationUnit(
+      namespace,
+      smithyToIR.allDecls,
+      smithyToIR.rendererConfig,
+      packageConfig
     )
+    PackageRemapper(PostProcessor(raw))
   }
 
   private[codegen] def prettifyName(
@@ -132,7 +169,11 @@ private[codegen] class SmithyToIR(
       .toSet
       .flatMap((n: Node) => n.asArrayNode().asScala)
       .flatMap(_.getElements().asScala)
-      .flatMap(_.asStringNode().asScala.map(n => NamespacePattern(n.getValue)))
+      .flatMap(
+        _.asStringNode().asScala.map(n =>
+          NamespacePattern.fromString(n.getValue)
+        )
+      )
 
   private def fieldModifier(member: MemberShape): Field.Modifier = {
     val hasRequired = member.hasTrait(classOf[RequiredTrait])
@@ -173,7 +214,8 @@ private[codegen] class SmithyToIR(
 
         shape.tpe.flatMap {
           case Type.Alias(_, name, tpe: Type.ExternalType, isUnwrapped) =>
-            val newHints = hints.filterNot(_ sameNativeTrait tpe.refinementHint)
+            val newHints =
+              hints.filterNot(_.sameNativeTrait(tpe.refinementHint))
             TypeAlias(
               shape.getId(),
               name,
@@ -701,7 +743,7 @@ private[codegen] class SmithyToIR(
         val h = hints(shape)
         tpe match {
           case e: Type.ExternalType =>
-            h.filterNot(_ sameNativeTrait e.refinementHint)
+            h.filterNot(_.sameNativeTrait(e.refinementHint))
           case _ => h
         }
       }
@@ -838,16 +880,18 @@ private[codegen] class SmithyToIR(
       def unionShape(x: UnionShape): Option[Type] =
         Type.Ref(x.namespace, x.name).some
 
+      @SuppressWarnings(Array("all"))
       def memberShape(x: MemberShape): Option[Type] =
         model.getShape(x.getTarget()).asScala.flatMap { shape =>
-          val builder =
-            (Shape.shapeToBuilder(shape: Shape): AbstractShapeBuilder[_, _])
+          val builder = (Shape.shapeToBuilder(shape: Shape): Any)
+            .asInstanceOf[AbstractShapeBuilder[?, ?]]
 
           builder
             .addTraits(x.getAllTraits().asScala.map(_._2).asJavaCollection)
 
           builder
             .build()
+            .asInstanceOf[Shape]
             .accept(this)
         }
 
@@ -957,6 +1001,9 @@ private[codegen] class SmithyToIR(
         )
       }
       .toList
+      // Sorted so the generated code is stable: the flatMap above builds a hash map keyed by Trait, and trait hash codes
+      // depend on the identity hash of the NodeType enum (via Node#hashCode), so its iteration order changes between JVM runs.
+      .sortBy(_.id)
   }
 
   @annotation.nowarn(
@@ -1107,6 +1154,7 @@ private[codegen] class SmithyToIR(
         .members()
         .asScala
         .filterNot(isStreaming)
+        .filterNot(member => SmithyToIR.skippedPreludeMembers(member.getId()))
         .map { member =>
           val default =
             if (defaultRenderMode == DefaultRenderMode.Full)
@@ -1123,7 +1171,8 @@ private[codegen] class SmithyToIR(
         .zipWithIndex
         .collect {
           case ((name, Some(tpe: Type.ExternalType), modifier, hints), index) =>
-            val newHints = hints.filterNot(_ sameNativeTrait tpe.refinementHint)
+            val newHints =
+              hints.filterNot(_.sameNativeTrait(tpe.refinementHint))
             Field(name, tpe, modifier, index, newHints)
           case ((name, Some(tpe), modifier, hints), index) =>
             Field(name, tpe, modifier, index, hints)
@@ -1164,7 +1213,7 @@ private[codegen] class SmithyToIR(
             Alt(
               name,
               UnionMember.TypeCase(tpe),
-              h.filterNot(_ sameNativeTrait tpe.refinementHint)
+              h.filterNot(_.sameNativeTrait(tpe.refinementHint))
             )
           case (name, Some(Right(tpe)), h) =>
             Alt(name, UnionMember.TypeCase(tpe), h)
@@ -1429,7 +1478,7 @@ private[codegen] class SmithyToIR(
       case (node, IdRefCase()) =>
         val ref = Type.Ref("smithy4s", "ShapeId")
         val namespace :: name :: _ =
-          node.asStringNode.get.getValue.split("#").toList
+          (node.asStringNode.get.getValue.split("#").toList: @unchecked)
         def toField(value: String) = TypedNode.FieldTN.RequiredTN(
           NodeAndType(
             Node.from(value),

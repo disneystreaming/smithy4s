@@ -28,16 +28,18 @@ import coursier.Repository
 import coursier.ivy.IvyRepository
 import mill.define.Task
 
+import scala.concurrent.duration._
+
 class Smithy4sModuleSpec extends munit.FunSuite {
   private val resourcePath =
     os.Path(Paths.get(this.getClass().getResource("/").toURI()))
+
+  override val munitTimeout = 5.minutes
 
   private object testKit extends MillTestKit
 
   private val coreDep =
     ivy"com.disneystreaming.smithy4s::smithy4s-core:${smithy4s.codegen.BuildInfo.version}"
-
-  ivy"com.disneystreaming.smithy4s::smithy4s-aws-kernel:${smithy4s.codegen.BuildInfo.version}"
 
   test("basic codegen runs") {
     object foo extends testKit.BaseModule with Smithy4sModule {

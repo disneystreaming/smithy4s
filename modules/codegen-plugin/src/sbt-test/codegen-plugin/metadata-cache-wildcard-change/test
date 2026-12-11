@@ -1,0 +1,26 @@
+> installNativeChecks
+> reload
+
+# A repeated call is a cache hit
+> checkMetadata
+> checkMetadataHit
+
+# Changing the wildcard argument regenerates the metadata file
+> set Compile / smithy4sWildcardArgument := "?"
+> checkMetadata
+> checkMetadataHit
+
+# Going back to the first wildcard reuses its cache entry
+> set Compile / smithy4sWildcardArgument := "_"
+> checkMetadataHit
+> checkMetadata
+
+# Changing the optics flag regenerates the metadata file
+> set Compile / smithy4sRenderOptics := true
+> checkMetadata
+> checkMetadataHit
+
+# Going back to the first optics value reuses its cache entry
+> set Compile / smithy4sRenderOptics := false
+> checkMetadataHit
+> checkMetadata

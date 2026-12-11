@@ -17,10 +17,12 @@
 package smithy4s.codegen
 package internals
 
-import coursier._
-import coursier.cache.FileCache
-import coursier.parse.DependencyParser
-import coursier.parse.RepositoryParser
+import coursierapi.Dependency
+import coursierapi.Fetch
+import coursierapi.Repository
+import coursierapi.RepositoryParser
+import coursierapi.ScalaVersion
+import coursierapi.error.RepositoryParsingError
 import software.amazon.smithy.build.ProjectionTransformer
 import software.amazon.smithy.build.TransformContext
 import software.amazon.smithy.model.Model
@@ -33,6 +35,9 @@ import java.net.URLClassLoader
 import java.nio.file.FileSystems
 import java.nio.file.Files
 import scala.jdk.CollectionConverters._
+import scala.util.Failure
+import scala.util.Success
+import scala.util.Try
 import scala.util.Using
 
 private[codegen] object ModelLoader {
@@ -43,13 +48,15 @@ private[codegen] object ModelLoader {
       repositories: List[String],
       transformers: List[String],
       discoverModels: Boolean,
-      localJars: List[os.Path]
+      localJars: List[os.Path],
+      allowDefaultRepositories: Boolean
   ): (ClassLoader, Model) = {
     val currentClassLoader = this.getClass().getClassLoader()
     val deps = resolveDependencies(
       dependencies :+ protocolDependency,
       localJars,
-      repositories
+      repositories,
+      allowDefaultRepositories
     )
 
     val modelsInJars = deps.flatMap { file =>
@@ -75,7 +82,17 @@ private[codegen] object ModelLoader {
     }
 
     val validatorClassLoader = locally {
-      val jarUrls = deps.map(_.toURI().toURL()).toArray
+      // Only jars that are NOT already provided by the parent classloader go onto
+      // the child. Keeping a second copy of a parent-provided module here would put
+      // the same package on two different loaders; if a class on one loader extends
+      // a package-private class of the same package on the other loader, the JVM
+      // denies the access with an IllegalAccessError (two distinct runtime packages).
+      // Model *files* are unaffected: `modelsInJars` above is still computed from the
+      // full `deps`, so shapes contributed by these jars are still imported.
+      val jarUrls =
+        dropParentProvidedJars(deps, BuildInfo.codegenDependencies)
+          .map(_.toURI().toURL())
+          .toArray
       new URLClassLoader(jarUrls, currentClassLoader)
     }
 
@@ -134,38 +151,102 @@ private[codegen] object ModelLoader {
     (validatorClassLoader, postTransformationModel)
   }
 
+  /** Drops from `jars` any artifact whose module is already present on the parent
+    * classloader, identified by the `org:name` coordinates baked into
+    * `BuildInfo.codegenDependencies`.
+    *
+    * Matching is done on the resolved jar's path rather than its module metadata,
+    * because by the time dependencies reach the codegen core (via the sbt/mill
+    * plugins) the `ModuleID` metadata has been dropped and only files remain. Both
+    * the Coursier cache (Maven layout, `org` split on `.`) and the Ivy cache (dotted
+    * `org` as a single segment) encode the coordinates as a `/<org>/<name>/` path
+    * segment, so anchoring on that segment matches reliably while avoiding
+    * false positives between similarly named modules (e.g. `smithy-build` must not
+    * match `smithy-build-tools`).
+    */
+  private[internals] def dropParentProvidedJars(
+      jars: Seq[File],
+      parentModules: Seq[String]
+  ): Seq[File] = {
+    val fragments = parentModules.flatMap(moduleCoordinatePathFragments)
+    jars.filterNot { jar =>
+      val path = jar.getAbsolutePath.replace('\\', '/')
+      fragments.exists(path.contains)
+    }
+  }
+
+  /** The `/<org>/<name>/` path fragments under which an artifact for the given
+    * `org:name` coordinate is stored, for both the Maven (Coursier) and Ivy layouts.
+    */
+  private[internals] def moduleCoordinatePathFragments(
+      coordinate: String
+  ): List[String] =
+    coordinate.split(":") match {
+      case Array(org, name) if org.nonEmpty && name.nonEmpty =>
+        List(
+          "/" + org.replace('.', '/') + "/" + name + "/",
+          "/" + org + "/" + name + "/"
+        ).distinct
+      case _ => Nil
+    }
+
+  private[internals] def parseDependencies(
+      dependencies: List[String],
+      scalaVersion: ScalaVersion
+  ): List[Dependency] = {
+    val (errors, deps) = dependencies.foldLeft(
+      (List.empty[String], List.empty[Dependency])
+    ) { case ((errors, acc), depString) =>
+      Try(Dependency.parse(depString, scalaVersion)) match {
+        case Success(dep) => (errors, acc :+ dep)
+        case Failure(e)   => (errors :+ s"$depString: ${e.getMessage}", acc)
+      }
+    }
+    if (errors.nonEmpty) {
+      throw new IllegalArgumentException(
+        s"Failed to parse dependencies with errors: $errors"
+      )
+    }
+    deps
+  }
+
+  // Builds the Fetch request without running it, so the repository/dependency
+  // wiring can be unit-tested without performing any network resolution.
+  private[internals] def buildFetch(
+      dependencies: List[Dependency],
+      repositories: List[Repository],
+      allowDefaultRepositories: Boolean
+  ): Fetch = {
+    val baseFetch = Fetch.create()
+    val withRepos =
+      if (allowDefaultRepositories) baseFetch.addRepositories(repositories: _*)
+      else baseFetch.withRepositories(repositories: _*)
+    withRepos.addDependencies(dependencies: _*)
+  }
+
   private def resolveDependencies(
       dependencies: List[String],
       localJars: List[os.Path],
-      repositories: List[String]
+      repositories: List[String],
+      allowDefaultRepositories: Boolean
   ): Seq[File] = {
-    val maybeRepos = RepositoryParser.repositories(repositories).either
-    val maybeDeps = DependencyParser
-      .dependencies(
-        dependencies,
-        defaultScalaVersion = smithy4s.codegen.BuildInfo.scalaBinaryVersion
-      )
-      .either
-    val repos = maybeRepos match {
-      case Left(errorMessages) =>
-        throw new IllegalArgumentException(
-          s"Failed to parse repositories with error: $errorMessages"
-        )
-      case Right(r) => r
-    }
-    val deps = maybeDeps match {
-      case Left(errorMessages) =>
-        throw new IllegalArgumentException(
-          s"Failed to parse dependencies with errors: $errorMessages"
-        )
-      case Right(d) => d
-    }
+    val scalaVersion =
+      ScalaVersion.of(smithy4s.codegen.BuildInfo.scalaBinaryVersion)
+
+    val deps = parseDependencies(dependencies, scalaVersion)
+    val repos =
+      try RepositoryParser.repositories(repositories.asJava).asScala.toList
+      catch {
+        case e: RepositoryParsingError =>
+          throw new IllegalArgumentException(
+            s"Failed to parse repositories with errors: ${e.getErrors.asScala.map(_.getMessage).toList}",
+            e
+          )
+      }
+
     val resolvedDeps: Seq[java.io.File] =
       if (deps.nonEmpty) {
-        val fetch = Fetch(FileCache())
-          .addRepositories(repos: _*)
-          .addDependencies(deps: _*)
-        fetch.run()
+        buildFetch(deps, repos, allowDefaultRepositories).fetch().asScala.toSeq
       } else {
         Seq.empty
       }

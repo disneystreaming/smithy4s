@@ -5,6 +5,58 @@ When adding entries, please treat them as if they could end up in a release any 
 
 Thank you!
 
+# 0.18.60
+
+* dynamic: Add `DynamicSchemaIndex.loadModel(model, applySchemaRefinements: Boolean)` overload. When `applySchemaRefinements = true`, constraint traits (`@length`, `@range`, `@pattern`, ...) are reified into schema refinements instead of being kept just as hints, matching the behaviour of codegen-produced schemas. Backport of [#1991](https://github.com/disneystreaming/smithy4s/pull/1991).
+* dynamic: Fix `DynamicSchemaIndex.load` taking exponential time on models where shapes are referenced from several places. Schemas weren't cached, so every reference to a shape rebuilt the whole tree below it (a chain of 20 structures, each referencing the next one twice, took about 2s to load and doubled with each extra level; on a real model with about 25,000 schemas and 600 services, loading went from about 7s to under 0.5s). Each shape's schema is now built once and shared by everything that references it, in [#2026](https://github.com/disneystreaming/smithy4s/pull/2026). Backport of [#2025](https://github.com/disneystreaming/smithy4s/pull/2025).
+* sbt: On sbt 2, `smithy4sCodegen` and `smithy4sGeneratedSmithyFiles` now use sbt's native task cache instead of the plugin's own input/output stores, and `smithyBuild` defaults to `Def.uncached`. The tasks still return the configured files, including when `smithy4sOutputDir` or `smithy4sResourceDir` point outside `rootOutputDirectory`. On a cache hit, deleted or replaced generated files are restored without rerunning generation. Generated files under `rootOutputDirectory` can be links into sbt's shared cache and must not be edited in place. As with any sbt 2 cached task, `clean` does not discard the cache on sbt 2.0.x (sbt 2.1.0 and later invalidate it); use `cleanFull` to force regeneration. sbt 1 behavior is unchanged. Two things change for sbt 2 users: the minimum supported sbt 2 version is now 2.0.4, and builds that replace `smithyBuild`, `smithy4sCodegen` or `smithy4sGeneratedSmithyFiles` must wrap their definition in `Def.uncached`, because `@transient` is gone from these keys. See the [installation docs](https://disneystreaming.github.io/smithy4s/docs/overview/installation). Backport of [#2024](https://github.com/disneystreaming/smithy4s/pull/2024).
+* codegen: Render typeclass instances (from `@typeclass` traits) in a stable order, sorted by the typeclass trait's shape id. They used to be rendered in hash-map order, which changed between JVM runs because trait hash codes depend on an enum's identity hash, so a shape with more than one typeclass trait could produce different code from the same model. That defeated build caches keyed on the generated sources.
+
+# 0.18.59
+
+* Update Smithy to 1.74.0. Smithy 1.74.0 added members to two prelude traits that smithy4s generates — `@idempotent` gained `exists`/`notFound` and `@unstable` gained `featureId`. To preserve binary compatibility of the already-published `smithy.api.Idempotent` and `smithy.api.Unstable` types, smithy4s intentionally does not surface these new (niche) fields.
+
+* codegen: Bump coursier-interface to 1.0.30 and drop the inlined repository parsing code (added in [#1994](https://github.com/disneystreaming/smithy4s/pull/1994)) in favour of `coursierapi.RepositoryParser`.
+
+# 0.18.58
+
+* codegen: Fix an `IllegalAccessError` (e.g. `class ...IncludeClosures cannot access its abstract superclass ...BackwardCompatHelper`) that could occur during `smithy4sCodegen` when a project dependency pulled a different version of a Smithy library (`smithy-build`, `smithy-model`, etc.) than the one bundled with the codegen plugin. The model-loading `URLClassLoader` used the plugin classloader as its parent, so a duplicate copy of a plugin-provided module on the child loader could split a package across two classloaders and break package-private access. The codegen now drops any dependency already provided by the parent classloader (tracked via the new `BuildInfo.codegenDependencies`) from the child classloader, so Smithy versions no longer need to be aligned between the plugin and the project's dependencies.
+
+# 0.18.57
+
+* codegen: Accept ivy-style repositories (e.g. `ivy:` URLs) when resolving codegen dependencies in [#1994](https://github.com/disneystreaming/smithy4s/pull/1994).
+
+# 0.18.56
+
+* codegen: Use Coursier's Java interface for dependency resolution, avoiding Scala 2.13 dependency conflicts when cross-building the sbt plugin for Scala 3 / sbt 2.x in [#1983](https://github.com/disneystreaming/smithy4s/pull/1983).
+
+# 0.18.55
+
+* sbt plugin: add sbt 2.x support (backport from the 0.19 series) in https://github.com/disneystreaming/smithy4s/pull/1973/
+
+# 0.18.54
+
+* codegen: Add a way to opt out of coursier's default repositories (e.g. Maven Central, ivy2Local) when resolving codegen dependencies. Sbt: set `smithy4sAllowDefaultRepositories := false`. Mill: override `def smithy4sAllowDefaultRepositories = false`. CLI: pass `--no-default-repositories` to `generate`/`dump-model`. Useful for users behind an internal repository proxy that mirrors Maven Central. Defaults to `true` for backwards compatibility. See [#1969](https://github.com/disneystreaming/smithy4s/issues/1969).
+
+# 0.18.53
+
+* codegen: Add `smithy4sCodegen` metadata key for render-time package remapping. Supports `packagePrefix` (prepend a prefix to all generated packages), `packageMappings` (per-namespace overrides), and `excludedNamespaces` (skip namespaces from codegen). See [Package Remapping](https://disneystreaming.github.io/smithy4s/docs/codegen/customisation/package-remapping) for details.
+
+# 0.18.50
+
+* Add effectful `make` overloads to `UnaryClientCompiler` and `UnaryClientEndpoint` accepting `Response => F[Boolean]`
+
+# 0.18.49
+
+* mill codegen plugin: now supports Mill 1.x (tested with 1.1.1), in addition to the existing Mill 0.11.x and 0.12.x support
+* codegen: Cross comple codegen module against Scala 3
+* codegen: Fix `Long` literal rendering to add `L` suffix, preventing `integer number too large` compilation errors for values exceeding `Int.MaxValue` in [#1898](https://github.com/disneystreaming/smithy4s/pull/1898)
+
+# 0.18.48
+
+* codegen: Update codegen of numbers when using dynamic bindings in [#1886](https://github.com/disneystreaming/smithy4s/pull/1886)
+* codegen: Add type params to `struct` and `union` in codegen schemas in [#1893](https://github.com/disneystreaming/smithy4s/pull/1893)
+
 # 0.18.47
 
 * core: Add `asSurjection` method to `ValidatedNewtype` class (see [#1873](https://github.com/disneystreaming/smithy4s/pull/1873))

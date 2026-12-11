@@ -92,15 +92,20 @@ trait Smithy4sModuleCommon extends ScalaModule {
       repository.root
     }
 
+  /** Whether coursier's default repositories (e.g. Maven Central, ivy2Local) should
+   *  be queried when resolving codegen dependencies, in addition to those declared
+   *  via Mill's `repositoriesTask`. Defaults to `true` for backwards compatibility.
+   */
+  def smithy4sAllowDefaultRepositories: T[Boolean] = true
+
   def smithy4sVersion: T[String] = BuildInfo.version
   def smithy4sSmithyLibrary: T[Boolean] = true
 
   def smithy4sTransitiveIvyDeps: T[Agg[Dep]] = T {
     smithy4sAllDeps() ++ T
       .traverse(moduleDeps) {
-        case m if m.isInstanceOf[Smithy4sModule] =>
-          m.asInstanceOf[Smithy4sModule].smithy4sTransitiveIvyDeps
-        case _ => T.task(mill.api.Result.create(Agg.empty))
+        case m: Smithy4sModule => m.smithy4sTransitiveIvyDeps
+        case _                 => T.task(mill.api.Result.create(Agg.empty))
       }()
       .flatten
   }
@@ -236,7 +241,8 @@ trait Smithy4sModuleCommon extends ScalaModule {
       dependencies = List.empty,
       transformers = smithy4sModelTransformers(),
       localJars = allLocalJars,
-      smithyBuild = smithyBuildFile
+      smithyBuild = smithyBuildFile,
+      allowDefaultRepositories = smithy4sAllowDefaultRepositories()
     )
 
     Smithy4s.generateToDisk(args)
