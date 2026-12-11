@@ -808,6 +808,191 @@ final class RendererSpec extends munit.ScalaCheckSuite {
 
   }
 
+  test(
+    "package object detection matches rendering for empty and non-empty units"
+  ) {
+    def compilationUnit(smithy: String): CompilationUnit =
+      SmithyToIR(loadModel(smithy), "input")
+
+    val structureOnly = compilationUnit(
+      """$version: "2"
+        |
+        |namespace input
+        |
+        |structure OnlyStructure {}
+        |""".stripMargin
+    )
+    val withTypeAlias = compilationUnit(
+      """$version: "2"
+        |
+        |namespace input
+        |
+        |string Demo
+        |""".stripMargin
+    )
+    val withService = compilationUnit(
+      """$version: "2"
+        |
+        |namespace input
+        |
+        |service DemoService {
+        |  version: "1"
+        |}
+        |""".stripMargin
+    )
+
+    List(
+      structureOnly -> false,
+      withTypeAlias -> true,
+      withService -> true
+    ).foreach { case (unit, expected) =>
+      assertEquals(unit.generatesPackageObject, expected)
+      assertEquals(
+        new Renderer(unit).renderPackageContents.isDefined,
+        unit.generatesPackageObject
+      )
+    }
+  }
+
+  // regression test for https://github.com/disneystreaming/smithy4s/issues/1343
+  test("Package shapes do not collide with package objects") {
+    List("Package", "package").foreach { shapeName =>
+      val smithy =
+        s"""$$version: "2"
+           |
+           |namespace input
+           |
+           |structure $shapeName {
+           |}
+           |
+           |string Demo
+           |""".stripMargin
+
+      val files = generateScalaCode(smithy)
+
+      assert(
+        files.contains("input.package"),
+        files.keySet.toString + " should contain input.package"
+      )
+      assert(
+        files.contains("input._Package"),
+        files.keySet.toString + " should contain input._Package"
+      )
+      assertEquals(
+        files.keySet.map(_.toLowerCase).size,
+        files.keySet.size
+      )
+      assert(
+        files("input._Package").contains("final case class _Package()")
+      )
+      assert(
+        files("input.package").contains("type Demo = input.Demo.Type")
+      )
+    }
+  }
+
+  test("Package shape name is preserved when no package object is generated") {
+    val smithy =
+      """$version: "2"
+        |
+        |namespace input
+        |
+        |structure Package {
+        |}
+        |""".stripMargin
+
+    val files = generateScalaCode(smithy)
+
+    assert(files.contains("input.Package"), files.keySet.toString)
+    assert(!files.contains("input._Package"), files.keySet.toString)
+  }
+
+  test("Package newtypes remain newtypes when renamed") {
+    val smithy =
+      """$version: "2"
+        |
+        |namespace input
+        |
+        |string Package
+        |
+        |structure UsesPackage {
+        |  package: Package
+        |}
+        |""".stripMargin
+
+    val files = generateScalaCode(smithy)
+
+    assert(
+      files("input._Package").contains(
+        "object _Package extends Newtype[String]"
+      )
+    )
+    assert(
+      files("input.UsesPackage")
+        .contains(
+          "final case class UsesPackage(_package: Option[_Package] = None)"
+        )
+    )
+  }
+
+  test("Package references across namespaces use collision-free names") {
+    val input =
+      """$version: "2"
+        |
+        |namespace input
+        |
+        |structure Package {
+        |}
+        |
+        |string Demo
+        |""".stripMargin
+    val other =
+      """$version: "2"
+        |
+        |namespace other
+        |
+        |use input#Package
+        |
+        |structure UsesPackage {
+        |  package: Package
+        |}
+        |""".stripMargin
+
+    val files = generateScalaCode(input, other)
+    val definition = files("other.UsesPackage")
+
+    assert(definition.contains("_Package"), definition)
+    assert(!definition.contains("input.Package"), definition)
+    assert(!definition.contains("import input.Package"), definition)
+  }
+
+  test("Package references are protected in reserved package namespaces") {
+    val smithy =
+      """$version: "2"
+        |
+        |namespace input.package
+        |
+        |structure Package {
+        |}
+        |
+        |string Demo
+        |
+        |structure UsesPackage {
+        |  package: Package
+        |}
+        |""".stripMargin
+
+    val files = generateScalaCode(smithy)
+
+    assert(files.contains("input._package._Package"), files.keySet.toString)
+    assert(
+      files("input._package.UsesPackage")
+        .contains(
+          "final case class UsesPackage(_package: Option[_Package] = None)"
+        )
+    )
+  }
+
   test("nullable fields should be rendered as smithy4s.Nullable") {
     val smithy =
       """
