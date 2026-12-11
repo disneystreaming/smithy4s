@@ -58,7 +58,7 @@ private[dynamic] object ConstraintReification extends (Schema ~> Schema) {
         schema
           .reifyHint(
             RefinementProvider.lengthConstraint[A](a =>
-              RefinementProvider.scalarValueCount(value(a))
+              RefinementProvider.codePointCount(value(a))
             )
           )
           .reifyHint(RefinementProvider.patternConstraint[A](value(_)))

@@ -62,24 +62,13 @@ object RefinementProvider extends LowPriorityImplicits {
         Surjection(v => underlying.make(c).apply(v).map(_ => v), identity)
       )(underlying.tag)
 
-  // Smithy measures the length of a string in Unicode scalar values:
-  // a surrogate pair counts as one, an unpaired surrogate as none
-  private[smithy4s] def scalarValueCount(s: String): Int = {
-    var count = 0
-    var i = 0
-    while (i < s.length) {
-      val codePoint = s.codePointAt(i)
-      val isSurrogate =
-        codePoint >= Character.MIN_SURROGATE &&
-          codePoint <= Character.MAX_SURROGATE
-      if (!isSurrogate) count += 1
-      i += Character.charCount(codePoint)
-    }
-    count
-  }
+  // A string is measured in code points, as smithy-java does,
+  // so a surrogate pair counts as one
+  private[smithy4s] def codePointCount(s: String): Int =
+    s.codePointCount(0, s.length)
 
   implicit val stringLengthConstraint: Simple[Length, String] =
-    lengthConstraint[String](scalarValueCount)
+    lengthConstraint[String](codePointCount)
 
   implicit val blobLengthConstraint: Simple[Length, Blob] =
     lengthConstraint[Blob](_.size)
@@ -241,7 +230,7 @@ private[smithy4s] trait LowPriorityImplicits {
   implicit def enumLengthConstraint[E <: Enumeration.Value]
       : RefinementProvider[Length, E, E] =
     new RefinementProvider.LengthConstraint[E](e =>
-      RefinementProvider.scalarValueCount(e.stringValue)
+      RefinementProvider.codePointCount(e.stringValue)
     )
 
   implicit def enumRangeConstraint[E <: Enumeration.Value]

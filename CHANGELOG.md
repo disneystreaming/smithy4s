@@ -6,7 +6,7 @@ When adding entries, please treat them as if they could end up in a release any 
 Thank you!
 
 # 0.19.15
-- Fix `@length` on strings and string enums counting UTF-16 chars instead of Unicode scalar values, as the Smithy spec defines it, in [#2049](https://github.com/disneystreaming/smithy4s/pull/2049), fixing [#1260](https://github.com/disneystreaming/smithy4s/issues/1260). A character outside the Basic Multilingual Plane, such as an emoji, used to count as two.
+- Fix `@length` on strings and string enums to count code points instead of UTF-16 chars, as smithy-java does, in [#2049](https://github.com/disneystreaming/smithy4s/pull/2049), fixing [#1260](https://github.com/disneystreaming/smithy4s/issues/1260). A character outside the Basic Multilingual Plane, such as an emoji, used to count as two.
 
 # 0.19.14
 - codegen: Render typeclass instances (from `@typeclass` traits) in a stable order, sorted by the typeclass trait's shape id. They used to be rendered in hash-map order, which changed between JVM runs because trait hash codes depend on an enum's identity hash, so a shape with more than one typeclass trait could produce different code from the same model. That defeated build caches keyed on the generated sources.

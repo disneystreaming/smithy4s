@@ -27,7 +27,7 @@ class LengthConstraintSpec extends FunSuite {
   private def check(length: Length, value: String): Either[String, String] =
     RefinementProvider.stringLengthConstraint.make(length).apply(value)
 
-  test("a string is measured in Unicode scalar values, not UTF-16 chars") {
+  test("a string is measured in code points, not UTF-16 chars") {
     val twoSkulls = skull * 2
     assertEquals(twoSkulls.length, 4)
     assertEquals(
@@ -70,18 +70,31 @@ class LengthConstraintSpec extends FunSuite {
     )
   }
 
-  test("an unpaired surrogate is not counted") {
+  test("an unpaired surrogate counts as one") {
     def lengthOf(value: String) =
       check(Length(min = Some(9L), max = None), value)
     def was(n: Int) = Left(s"length required to be >= 9, but was $n")
-    assertEquals(lengthOf("\uD83D"), was(0))
-    assertEquals(lengthOf("\uDC80"), was(0))
-    assertEquals(lengthOf("\uDC80\uD83D"), was(0))
-    assertEquals(lengthOf("a\uD83Db"), was(2))
+    assertEquals(lengthOf("\uD83D"), was(1))
+    assertEquals(lengthOf("\uDC80"), was(1))
+    assertEquals(lengthOf("\uDC80\uD83D"), was(2))
+    assertEquals(lengthOf("a\uD83Db"), was(3))
     assertEquals(lengthOf(skull), was(1))
   }
 
-  test("an enum value is measured in Unicode scalar values") {
+  // The two cases of malformed-length.smithy in smithy-aws-protocol-tests
+  test("Smithy's protocol test cases for string length") {
+    val thumbsUp = "\uD83D\uDC4D"
+    assertEquals(
+      check(Length(min = Some(2L), max = Some(8L)), thumbsUp),
+      Left("length required to be >= 2 and <= 8, but was 1")
+    )
+    assertEquals(
+      check(Length(min = Some(4L), max = Some(6L)), thumbsUp * 3),
+      Left("length required to be >= 4 and <= 6, but was 3")
+    )
+  }
+
+  test("an enum value is measured in code points") {
     val refinement = RefinementProvider.enumLengthConstraint[Skulls]
     assertEquals(
       refinement.make(Length(min = None, max = Some(1L))).apply(Skulls.SKULLS),

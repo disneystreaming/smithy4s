@@ -47,7 +47,7 @@ class DynamicValidationSpec extends DummyIO.Suite {
 
   }
 
-  test("string length is measured in Unicode scalar values") {
+  test("string length is measured in code points") {
     val spec = """
       $version: "2"
       namespace example
@@ -199,7 +199,7 @@ class DynamicValidationSpec extends DummyIO.Suite {
     )
   }
 
-  test("enum length is measured in Unicode scalar values") {
+  test("enum length is measured in code points") {
     // U+1F480, two UTF-16 chars
     val skull = "\uD83D\uDC80"
     val smithy = s"""
