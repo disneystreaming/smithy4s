@@ -169,6 +169,11 @@ private[internals] object Renderer {
 
 private[internals] class Renderer(compilationUnit: CompilationUnit) { self =>
 
+  // SeqMap is target-independent in the IR; its concrete Scala type is not.
+  private val seqMapTpe = MapType.seqMapRef(compilationUnit.targetScalaVersion)
+  private implicit val targetAwareTypeToLine: ToLine[Type] =
+    ToLine.typeToLine(compilationUnit.targetScalaVersion)
+
   val names = new CollisionAvoidance.Names()
   import compilationUnit.namespace
   import compilationUnit.rendererConfig.wildcardArgument
@@ -1887,7 +1892,8 @@ private[internals] class Renderer(compilationUnit: CompilationUnit) { self =>
       val col = collectionType.tpe
       line"$col(${values.map(_.runDefault).intercalate(Line.comma)})".writeCollection
     case MapTN(mapType, values) =>
-      val map = mapType.tpe
+      val map =
+        if (mapType == MapType.SeqMap) seqMapTpe else mapType.tpe
       line"$map(${values
         .map { case (k, v) => k.runDefault + line" -> " + v.runDefault }
         .intercalate(Line.comma)})".writeCollection

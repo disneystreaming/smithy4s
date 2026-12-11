@@ -1092,7 +1092,7 @@ lazy val bootstrapped = projectMatrix
     // smithy4s
     Compile / PB.generate := {
       // running smithy codegen before scalapb codegen to have the translated proto
-      genSmithyResources(Compile).taskValue
+      (Compile / smithy4sCodegenOutput).value
       (Compile / PB.generate).value
     },
     Compile / PB.protoSources ++= Seq(
@@ -1228,14 +1228,23 @@ lazy val `aws-sandbox` = projectMatrix
   .jvmPlatform(List(Scala213), jvmDimSettings)
   .settings(Smithy4sBuildPlugin.doNotPublishArtifact)
 
+lazy val smithy4sCodegenOutput =
+  taskKey[(Seq[File], Seq[File])](
+    "Runs Smithy code generation and returns generated source and resource files"
+  )
+
 def genSmithy(config: Configuration) = Def.settings(
   Seq(
-    config / sourceGenerators ++= Seq(genSmithyScala(config).taskValue),
-    config / resourceGenerators ++= Seq(genSmithyResources(config).taskValue)
+    config / smithy4sCodegenOutput := genSmithyImpl(config).value,
+    config / sourceGenerators ++= Seq(
+      (config / smithy4sCodegenOutput).map(_._1).taskValue
+    ),
+    config / resourceGenerators ++= Seq(
+      (config / smithy4sCodegenOutput).map(_._2).taskValue
+    )
   )
 )
 def genSmithyScala(config: Configuration) = genSmithyImpl(config).map(_._1)
-def genSmithyResources(config: Configuration) = genSmithyImpl(config).map(_._2)
 
 // SBT setting to specify artifacts to be included in the Smithy model for compliance testing
 val complianceTestDependencies =
