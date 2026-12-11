@@ -47,6 +47,39 @@ class DynamicValidationSpec extends DummyIO.Suite {
 
   }
 
+  test("string length is measured in Unicode scalar values") {
+    val spec = """
+      $version: "2"
+      namespace example
+
+      structure Foo {
+          bar: ShortString
+      }
+
+      @length(min: 1, max: 3)
+      string ShortString
+    """
+    // U+1F480, two UTF-16 chars
+    val skull = "\uD83D\uDC80"
+
+    indexTest(
+      spec,
+      ShapeId("example", "Foo"),
+      Document.obj(
+        "bar" -> Document.fromString(skull * 4)
+      ),
+      "length required to be >= 1 and <= 3, but was 4"
+    )
+
+    val valid = decodeAgainstShape(
+      spec,
+      ShapeId("example", "Foo"),
+      Document.obj("bar" -> Document.fromString(skull * 3)),
+      applySchemaRefinements = true
+    )
+    assert(valid.isRight, s"Expected decoding to succeed, got: $valid")
+  }
+
   test("struct-field inline constraint is enforced") {
     val smithy = """
       $version: "2"
@@ -162,6 +195,31 @@ class DynamicValidationSpec extends DummyIO.Suite {
       smithy,
       ShapeId("example", "Foo"),
       Document.obj("letter" -> Document.fromString("A")),
+      "length required to be >= 2, but was 1"
+    )
+  }
+
+  test("enum length is measured in Unicode scalar values") {
+    // U+1F480, two UTF-16 chars
+    val skull = "\uD83D\uDC80"
+    val smithy = s"""
+      $$version: "2"
+      namespace example
+
+      structure Foo {
+          skull: Skulls
+      }
+
+      @length(min: 2)
+      enum Skulls {
+          SKULL = "$skull"
+      }
+    """
+
+    indexTest(
+      smithy,
+      ShapeId("example", "Foo"),
+      Document.obj("skull" -> Document.fromString(skull)),
       "length required to be >= 2, but was 1"
     )
   }

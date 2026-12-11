@@ -57,7 +57,9 @@ private[dynamic] object ConstraintReification extends (Schema ~> Schema) {
       case EnumTag.StringEnum(value, _) =>
         schema
           .reifyHint(
-            RefinementProvider.lengthConstraint[A](value(_).length)
+            RefinementProvider.lengthConstraint[A](a =>
+              RefinementProvider.scalarValueCount(value(a))
+            )
           )
           .reifyHint(RefinementProvider.patternConstraint[A](value(_)))
       case EnumTag.IntEnum(value, _) =>
