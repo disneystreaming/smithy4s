@@ -6,6 +6,8 @@ Throughout the smithy4s documentation and its various protocols, you are likely 
 
 Alloy is a place that contains generic Smithy shapes that are commonly used across multiple projects. This includes things such as `UUID`, `untagged`, `discriminated`, etc.
 
+Some of these have since gained an equivalent in Smithy's own prelude. For example, Smithy 1.75.0 added `smithy.api#discriminated`, which uses the same encoding as `alloy#discriminated`. Smithy4s supports both; see [unions](../04-codegen/02-unions.md) for how they differ.
+
 See [Alloy documentation](https://github.com/disneystreaming/alloy) for more information about the shapes it contains.
 
 ## Why Alloy?

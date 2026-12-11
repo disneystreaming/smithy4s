@@ -46,7 +46,7 @@ Smithy4s does not rely on the classic automated derivation mechanisms to determi
 
 By default, the specification of the Smithy language hints that the `tagged-union` encoding should be used. This is arguably the best encoding for unions, as it works with members of any type (not just structures), and does not require backtracking during parsing, which makes it more efficient.
 
-However, Smithy4s provides support for two additional encodings: `discriminated` and `untagged`, which users can opt-in via the `alloy#discriminated` and `alloy#untagged` trait, respectively. These are mostly offered as a way to retrofit existing APIs in Smithy.
+However, Smithy4s provides support for two additional encodings: `discriminated` and `untagged`, which users can opt-in via the `smithy.api#discriminated` (or `alloy#discriminated`) and `alloy#untagged` trait, respectively. These are mostly offered as a way to retrofit existing APIs in Smithy.
 
 
 #### Tagged union
@@ -117,9 +117,9 @@ In this encoding, the discriminator is inlined as a JSON field within JSON objec
 
 Despite the JSON payload exhibiting less nesting than in the `tagged union` encoding, this encoding often leads to bigger payloads, and requires backtracking once during parsing.
 
-```smithy
-use alloy#discriminated
+The `discriminated` trait is part of the Smithy prelude (`smithy.api#discriminated`, since Smithy 1.75.0), so it needs no import. When applied without a value (`@discriminated`), the discriminator field is named `__type`.
 
+```smithy
 @discriminated("tpe")
 union Discriminated {
   first: StringWrapper
@@ -147,6 +147,27 @@ are  encoded as such
 ```json
 { "tpe": "first", "string": "smithy4s" }
 { "tpe": "second", "int": 42 }
+```
+
+##### `smithy.api#discriminated` vs `alloy#discriminated`
+
+Smithy4s also supports the older `alloy#discriminated` trait. It describes the same encoding, but always requires a value. It was added to [alloy](../03-protocols/alloy.md) before Smithy had a trait for this encoding, and it's still supported.
+
+When choosing between the two:
+
+- `smithy.api#discriminated` is part of Smithy itself, so tools outside of the Smithy4s/alloy ecosystem may understand it. Note that Smithy currently marks it as `@unstable`.
+- `alloy#discriminated` is understood by older versions of Smithy4s and by other alloy-based tooling that doesn't know about the prelude trait yet.
+
+Both traits can be applied to the same union, for example while migrating, or when a model is consumed by tools that only know one of them. In that case, use the same value in both: alloy emits a `DiscriminatorMismatch` warning when they differ. If they do differ, Smithy4s uses the value of `alloy#discriminated`.
+
+```smithy
+// warning: DiscriminatorMismatch. Smithy4s uses "type".
+@alloy#discriminated("type")
+@discriminated("kind")
+union Mismatched {
+  first: StringWrapper
+  second: IntWrapper
+}
 ```
 
 #### Open unions
