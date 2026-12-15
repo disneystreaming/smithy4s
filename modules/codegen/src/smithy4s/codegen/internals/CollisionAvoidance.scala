@@ -141,14 +141,25 @@ private[internals] object CollisionAvoidance {
     case ValidatedAlias(namespace, name, tpe) =>
       ValidatedAlias(namespace, protectKeyword(name.capitalize), modType(tpe))
     case PrimitiveType(prim) => PrimitiveType(prim)
-    case ExternalType(name, fqn, typeParams, pFqn, under, refinementHint) =>
+    case ExternalType(
+          name,
+          fqn,
+          typeParams,
+          pFqn,
+          under,
+          refinementHint,
+          generatedTarget
+        ) =>
       ExternalType(
         protectKeyword(name.capitalize),
         fqn,
         typeParams,
         pFqn,
         modType(under),
-        modNativeHint(refinementHint)
+        modNativeHint(refinementHint),
+        generatedTarget.map(ref =>
+          Type.Ref(ref.namespace, protectKeyword(ref.name.capitalize))
+        )
       )
     case Nullable(underlying) => Nullable(modType(underlying))
   }

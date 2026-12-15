@@ -1701,7 +1701,8 @@ private[internals] class Renderer(compilationUnit: CompilationUnit) { self =>
             _,
             maybeProviderImport,
             underlyingTpe,
-            hint
+            hint,
+            _
           ) =>
         line"${underlyingTpe.schemaRef}.refined[${e: Type}](${renderHint(hint)})${maybeProviderImport
           .map { providerImport => Import(providerImport).toLine }
