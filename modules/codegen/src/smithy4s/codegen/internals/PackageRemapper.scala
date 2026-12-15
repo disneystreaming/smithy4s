@@ -164,7 +164,8 @@ private class PackageRemapper(config: PackageConfig) {
           typeParams,
           pFqn,
           under,
-          refinementHint
+          refinementHint,
+          generatedTarget
         ) =>
       Type.ExternalType(
         name,
@@ -172,7 +173,8 @@ private class PackageRemapper(config: PackageConfig) {
         typeParams.map(modType),
         pFqn,
         modType(under),
-        modNativeHint(refinementHint)
+        modNativeHint(refinementHint),
+        generatedTarget.map(modRef)
       )
   }
 

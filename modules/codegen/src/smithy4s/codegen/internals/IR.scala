@@ -344,7 +344,10 @@ private[internals] object Type {
       typeParameters: List[Type],
       providerImport: Option[String],
       underlyingTpe: Type,
-      refinementHint: Hint.Native
+      refinementHint: Hint.Native,
+      // A generated shape the type is (alloy#structurePattern's target): unlike
+      // fullyQualifiedName, it is renamed and remapped as the shape is.
+      generatedTarget: Option[Type.Ref] = None
   ) extends Type
 }
 
