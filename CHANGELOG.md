@@ -5,6 +5,10 @@ When adding entries, please treat them as if they could end up in a release any 
 
 Thank you!
 
+# 0.18.61
+
+* sbt: On sbt 2, the cache keys of `smithy4sCodegen` and `smithy4sGeneratedSmithyFiles` no longer contain absolute paths, so generated code is reused from the cache by other checkouts of a build (e.g. git worktrees) and by other machines, such as CI runners sharing a remote cache, fixing [#2053](https://github.com/disneystreaming/smithy4s/issues/2053). Previously the cache only worked within a single directory. Paths outside of sbt's `rootPaths` (the build, its output directory, the coursier cache...) still tie the entry to the machine. The keys now also include the smithy4s version, and the names of the files in the input directories: renaming one used to restore the outputs with the old name.
+
 # 0.18.60
 
 * dynamic: Add `DynamicSchemaIndex.loadModel(model, applySchemaRefinements: Boolean)` overload. When `applySchemaRefinements = true`, constraint traits (`@length`, `@range`, `@pattern`, ...) are reified into schema refinements instead of being kept just as hints, matching the behaviour of codegen-produced schemas. Backport of [#1991](https://github.com/disneystreaming/smithy4s/pull/1991).
