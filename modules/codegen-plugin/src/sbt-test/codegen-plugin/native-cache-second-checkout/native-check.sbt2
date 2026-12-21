@@ -1,0 +1,77 @@
+// Loaded on sbt 2 only: observe native cache events without production counters
+// or introducing an observation dependency into the generation actions.
+def onsiteTasks(run: Def.Initialize[Task[Seq[File]]])(check: Long => Unit) = Def.taskDyn {
+  val events = Def.cacheConfiguration.value.cacheEventLog
+  def onsite: Long = events.summary match {
+    case sbt.internal.util.CacheEventSummary.Empty => 0L
+    case sbt.internal.util.CacheEventSummary.Data(_, _, _, _, onsite, errors, _) =>
+      assert(errors.getOrElse(0L) == 0L, s"Native cache errors: $errors")
+      onsite.getOrElse(0L)
+  }
+  val before = onsite
+  Def.uncachedTask {
+    run.value
+    check(onsite - before)
+  }
+}
+
+TaskKey[Unit]("checkCacheHit") := onsiteTasks(Compile / smithy4sCodegen) { onsite =>
+  assert(onsite == 0L, s"$onsite tasks ran instead of being restored from the cache")
+}.value
+
+TaskKey[Unit]("checkCacheMiss") := onsiteTasks(Compile / smithy4sCodegen) { onsite =>
+  assert(onsite > 0L, "The outputs of another model were restored from the cache")
+}.value
+
+TaskKey[Unit]("editModel") := Def.uncached {
+  val model = baseDirectory.value / "src/main/smithy/model.smithy"
+  IO.write(model, IO.read(model).replace("first", "second"))
+}
+
+TaskKey[Unit]("renameModel") := Def.uncached {
+  val directory = baseDirectory.value / "src/main/smithy"
+  IO.move(directory / "model.smithy", directory / "renamed.smithy")
+}
+
+TaskKey[Unit]("checkSecondCheckout") := Def.uncached {
+  val base = baseDirectory.value
+  val log = streams.value.log
+  val launcher = file(sys.props("java.class.path"))
+  assert(launcher.isFile, s"Expected the sbt launcher, got $launcher")
+  // The same options include the same sbt.global.base, and thereby the same cache.
+  val javaCommand = (file(sys.props("java.home")) / "bin" / "java").getAbsolutePath
+  import scala.jdk.CollectionConverters.*
+  val options = java.lang.management.ManagementFactory.getRuntimeMXBean.getInputArguments.asScala.toSeq
+
+  def sbt(checkout: File, commands: String*): Unit = {
+    val command = Seq(javaCommand) ++ options ++ Seq("-jar", launcher.getAbsolutePath) ++ commands
+    val exitCode = scala.sys.process.Process(command, checkout).!(log)
+    assert(exitCode == 0, s"${commands.mkString(" ")} failed in $checkout")
+  }
+
+  IO.withTemporaryDirectory { directory =>
+    val checkout = directory.getCanonicalFile / "second"
+    Seq("build.sbt", "zz-native-check.sbt", "project/plugins.sbt", "project/build.properties")
+      .map(path => (base / path) -> (checkout / path))
+      .filter(_._1.isFile)
+      .foreach { case (from, to) => IO.copyFile(from, to) }
+    IO.copyDirectory(base / "src", checkout / "src")
+
+    // The first checkout must not be written to when the second one restores its outputs.
+    val firstOutputs = base / "outside-src"
+    IO.delete(firstOutputs)
+    sbt(
+      checkout,
+      "checkCacheHit",
+      "checkOutputs",
+      // Changing the content or the name of a model file must still regenerate.
+      "editModel",
+      "checkCacheMiss",
+      "checkOutputs",
+      "renameModel",
+      "checkCacheMiss",
+      "checkOutputs"
+    )
+    assert(!firstOutputs.exists(), s"The second checkout wrote to $firstOutputs")
+  }
+}
