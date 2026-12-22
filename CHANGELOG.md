@@ -6,6 +6,7 @@ When adding entries, please treat them as if they could end up in a release any 
 Thank you!
 
 # 0.19.15
+- codegen: Fix `alloy#structurePattern` refinements naming their target by its raw shape id, in [#2052](https://github.com/disneystreaming/smithy4s/pull/2052), fixing [#2050](https://github.com/disneystreaming/smithy4s/issues/2050). When the target's namespace had a package mapping or prefix, or its name was not capitalised, the refinement referred to a type that is not generated, and the generated code did not compile.
 - Fix `@length` on strings and string enums to count code points instead of UTF-16 chars, as smithy-java does, in [#2049](https://github.com/disneystreaming/smithy4s/pull/2049), fixing [#1260](https://github.com/disneystreaming/smithy4s/issues/1260). A character outside the Basic Multilingual Plane, such as an emoji, used to count as two.
 - sbt: On sbt 2, the cache keys of `smithy4sCodegen` and `smithy4sGeneratedSmithyFiles` no longer contain absolute paths, so generated code is reused from the cache by other checkouts of a build (e.g. git worktrees) and by other machines, such as CI runners sharing a remote cache, fixing [#2053](https://github.com/disneystreaming/smithy4s/issues/2053). Previously the cache only worked within a single directory. Paths outside of sbt's `rootPaths` (the build, its output directory, the coursier cache...) still tie the entry to the machine. The keys now also include the smithy4s version, and the names of the files in the input directories: renaming one used to restore the outputs with the old name.
 

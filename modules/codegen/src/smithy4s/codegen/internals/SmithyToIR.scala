@@ -710,7 +710,10 @@ private[codegen] class SmithyToIR(
                 List.empty,
                 Some("smithy4s.internals.StructurePatternRefinementProvider._"),
                 base,
-                unfoldTrait(trt)
+                unfoldTrait(trt),
+                Some(
+                  Type.Ref(pattern.getTarget.namespace, pattern.getTarget.name)
+                )
               )
           }
           .getOrElse(base)
@@ -1655,6 +1658,7 @@ private[codegen] class SmithyToIR(
             _,
             _,
             Type.PrimitiveType(Primitive.String),
+            _,
             _
           ) if fqn === "smithy4s.ShapeId" =>
         true

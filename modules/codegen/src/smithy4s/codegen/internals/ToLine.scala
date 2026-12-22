@@ -70,7 +70,11 @@ private[internals] object ToLine {
       case Type.Ref(namespace, name) => NameRef(namespace, name)
       case Type.PrimitiveType(prim)  => primitiveLine(prim)
       case e: Type.ExternalType =>
-        NameRef(e.fullyQualifiedName, e.typeParameters.map(typeToNameRef))
+        e.generatedTarget
+          .map(typeToNameRef)
+          .getOrElse(
+            NameRef(e.fullyQualifiedName, e.typeParameters.map(typeToNameRef))
+          )
       case Type.Nullable(underlying) =>
         NameRef("smithy4s", "Nullable").copy(typeParams =
           List(typeToNameRef(underlying))
