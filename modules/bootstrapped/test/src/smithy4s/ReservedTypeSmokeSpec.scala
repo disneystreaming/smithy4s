@@ -36,4 +36,8 @@ class ReservedTypeSmokeSpec() extends FunSuite {
     assertEquals(service.set(Set(SString("foo"))), None)
   }
 
+  test("Package shapes can be used when a package object is generated") {
+    assertEquals(_Package(Some(42))._class, Some(42))
+  }
+
 }

@@ -12,7 +12,7 @@ object ReservedKeywordTraitExampleStruct extends ShapeTag.Companion[ReservedKeyw
   val id: ShapeId = ShapeId("smithy4s.example.collision", "ReservedKeywordTraitExampleStruct")
 
   val hints: Hints = Hints(
-    smithy4s.example.collision.ReservedKeywordStructTrait(_implicit = smithy4s.example.collision.String("demo"), _package = Some(smithy4s.example.collision.Packagee(_class = Some(42)))),
+    smithy4s.example.collision.ReservedKeywordStructTrait(_implicit = smithy4s.example.collision.String("demo"), _package = Some(smithy4s.example.collision._Package(_class = Some(42)))),
     smithy4s.example.collision.ReservedKeywordUnionTrait.PackageCase(smithy4s.example.collision.PackageUnion.ClassCase(42).widen).widen,
   ).lazily
 
@@ -20,6 +20,6 @@ object ReservedKeywordTraitExampleStruct extends ShapeTag.Companion[ReservedKeyw
   private def make(member: Option[String]): ReservedKeywordTraitExampleStruct = ReservedKeywordTraitExampleStruct(member)
 
   implicit val schema: Schema[ReservedKeywordTraitExampleStruct] = struct[ReservedKeywordTraitExampleStruct](
-    String.schema.optional[ReservedKeywordTraitExampleStruct]("member", _.member).addHints(smithy4s.example.collision.ReservedKeywordStructTrait(_implicit = smithy4s.example.collision.String("demo"), _package = Some(smithy4s.example.collision.Packagee(_class = Some(42)))), smithy4s.example.collision.ReservedKeywordUnionTrait.PackageCase(smithy4s.example.collision.PackageUnion.ClassCase(42).widen).widen),
+    String.schema.optional[ReservedKeywordTraitExampleStruct]("member", _.member).addHints(smithy4s.example.collision.ReservedKeywordStructTrait(_implicit = smithy4s.example.collision.String("demo"), _package = Some(smithy4s.example.collision._Package(_class = Some(42)))), smithy4s.example.collision.ReservedKeywordUnionTrait.PackageCase(smithy4s.example.collision.PackageUnion.ClassCase(42).widen).widen),
   )(make).withId(id).addHints(hints)
 }

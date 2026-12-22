@@ -7,7 +7,7 @@ import smithy4s.ShapeTag
 import smithy4s.schema.Schema.recursive
 import smithy4s.schema.Schema.struct
 
-final case class ReservedKeywordStructTrait(_implicit: String, _package: Option[Packagee] = None)
+final case class ReservedKeywordStructTrait(_implicit: String, _package: Option[_Package] = None)
 
 object ReservedKeywordStructTrait extends ShapeTag.Companion[ReservedKeywordStructTrait] {
   val id: ShapeId = ShapeId("smithy4s.example.collision", "reservedKeywordStructTrait")
@@ -17,10 +17,10 @@ object ReservedKeywordStructTrait extends ShapeTag.Companion[ReservedKeywordStru
   )
 
   // constructor using the original order from the spec
-  private def make(_implicit: String, _package: Option[Packagee]): ReservedKeywordStructTrait = ReservedKeywordStructTrait(_implicit, _package)
+  private def make(_implicit: String, _package: Option[_Package]): ReservedKeywordStructTrait = ReservedKeywordStructTrait(_implicit, _package)
 
   implicit val schema: Schema[ReservedKeywordStructTrait] = recursive(struct[ReservedKeywordStructTrait](
     String.schema.required[ReservedKeywordStructTrait]("implicit", _._implicit),
-    Packagee.schema.optional[ReservedKeywordStructTrait]("package", _._package),
+    _Package.schema.optional[ReservedKeywordStructTrait]("package", _._package),
   )(make).withId(id).addHints(hints))
 }
