@@ -7,6 +7,7 @@ Thank you!
 
 # 0.19.15
 - Fix `@length` on strings and string enums to count code points instead of UTF-16 chars, as smithy-java does, in [#2049](https://github.com/disneystreaming/smithy4s/pull/2049), fixing [#1260](https://github.com/disneystreaming/smithy4s/issues/1260). A character outside the Basic Multilingual Plane, such as an emoji, used to count as two.
+- sbt: On sbt 2, the cache keys of `smithy4sCodegen` and `smithy4sGeneratedSmithyFiles` no longer contain absolute paths, so generated code is reused from the cache by other checkouts of a build (e.g. git worktrees) and by other machines, such as CI runners sharing a remote cache, fixing [#2053](https://github.com/disneystreaming/smithy4s/issues/2053). Previously the cache only worked within a single directory. Paths outside of sbt's `rootPaths` (the build, its output directory, the coursier cache...) still tie the entry to the machine. The keys now also include the smithy4s version, and the names of the files in the input directories: renaming one used to restore the outputs with the old name.
 
 # 0.19.14
 - codegen: Render typeclass instances (from `@typeclass` traits) in a stable order, sorted by the typeclass trait's shape id. They used to be rendered in hash-map order, which changed between JVM runs because trait hash codes depend on an enum's identity hash, so a shape with more than one typeclass trait could produce different code from the same model. That defeated build caches keyed on the generated sources.
