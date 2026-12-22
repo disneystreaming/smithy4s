@@ -28,7 +28,7 @@ Then, there's the **runtime** part. Let's say you're building an HTTP client - i
 
 
 ```scala
-SimpleRestJson(WeatherService)
+SimpleRestJsonBuilder(WeatherService)
   .client(??? : org.http4s.client.Client[IO])
   .make
 ```
@@ -172,9 +172,9 @@ but you can't do it if your model gets loaded dynamically! You wouldn't be able 
 
 This means that we'll need a different way to pass the following pieces to an interpreter at runtime:
 
-- the service being used (`HelloWorldService`)
-- the operation being called (`Hello`)
-- the operation input (a single parameter: `name` = `"Hello"`)
+- the service being used (`WeatherService`)
+- the operation being called (`GetWeather`)
+- the operation input (a single parameter: `city` = `"hello"`)
 
 Let's get to work - we'll need a function that takes a service and its interpreter, the operation name, and some representation of its input. For that input, we'll use smithy4s's `Document` type.
 

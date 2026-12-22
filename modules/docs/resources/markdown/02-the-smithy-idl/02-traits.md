@@ -22,6 +22,7 @@ operation Greet {
 structure GreetInput {
   // Matches the {name} hole in the uri path above
   @httpLabel
+  @required
   name: String
 }
 

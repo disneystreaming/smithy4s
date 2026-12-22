@@ -63,7 +63,7 @@ metadata smithy4sCodegen = {
 }
 ```
 
-When combined with the build-tool `allowedNamespaces` setting (sbt/mill) or `--allowed-ns` (CLI), the two are unioned: a namespace is allowed if it matches *either* source. Use this Smithy-metadata-based form going forward — the build-tool settings are deprecated in favor of it.
+When combined with the build-tool `smithy4sAllowedNamespaces` setting (sbt/mill) or `--allowed-ns` (CLI), the two are unioned: a namespace is allowed if it matches *either* source. Use this Smithy-metadata-based form going forward — the build-tool settings are deprecated in favor of it.
 
 ### `excludedNamespaces`
 
@@ -79,7 +79,7 @@ metadata smithy4sCodegen = {
 }
 ```
 
-When combined with the build-tool `excludedNamespaces` setting (sbt/mill) or `--excluded-ns` (CLI), the two are unioned. The build-tool settings are deprecated in favor of this Smithy-metadata-based form.
+When combined with the build-tool `smithy4sExcludedNamespaces` setting (sbt/mill) or `--excluded-ns` (CLI), the two are unioned. The build-tool settings are deprecated in favor of this Smithy-metadata-based form.
 
 ## Cross-namespace references
 

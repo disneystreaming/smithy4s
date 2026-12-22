@@ -31,7 +31,7 @@ libraryDependencies ++= Seq(
   "com.disneystreaming.smithy4s" %% "smithy4s-aws-http4s" % smithy4sVersion.value
 )
 // The `AWS` object contains a list of references to artifacts that contain specifications to AWS services.
-smithy4sAwsSpecs ++= Seq(AWS.dynamodb)
+smithy4sAwsSpecEntries ++= Seq(AWS.dynamodb)
 ```
 
 Alternatively, you can depend on the official AWS model artifacts directly :
@@ -59,7 +59,7 @@ object foo extends Smithy4sModule {
   override def ivyDeps = Agg(
     ivy"com.disneystreaming.smithy4s::smithy4s-aws-http4s:${smithy4sVersion()}",
   )
-  override def smithy4sAwsSpecs = T(Seq(AWS.dynamodb))
+  override def smithy4sAwsSpecEntries = T(Seq(AWS.dynamodb))
 }
 ```
 
@@ -103,7 +103,9 @@ AWS publishes official Smithy model artifacts to Maven Central under the `softwa
 
 The artifacts are sourced from the [aws/api-models-aws](https://github.com/aws/api-models-aws) GitHub repository, which is updated daily.
 
-The `AWS` object provided by the smithy4s plugin contains per-service coordinates as `(name, version)` tuples, so you can write `smithy4sAwsSpecs ++= Seq(AWS.dynamodb)` and the plugin resolves the correct Maven coordinates automatically.
+The `AWS` object provided by the smithy4s plugin contains per-service coordinates as `(name, version)` tuples, so you can write `smithy4sAwsSpecEntries ++= Seq(AWS.dynamodb)` and the plugin resolves the correct Maven coordinates automatically.
+
+The older `smithy4sAwsSpecs` setting (a list of plain artifact names, e.g. `smithy4sAwsSpecs ++= Seq("dynamodb")`) is still supported for backward compatibility. It resolves each service version from the AWS models BOM pinned by `smithy4sAwsSpecsVersion`, so prefer `smithy4sAwsSpecEntries`.
 
 ## Service summary
 

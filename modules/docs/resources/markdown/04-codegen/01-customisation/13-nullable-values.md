@@ -5,7 +5,7 @@ title: Nullable Values
 
 The official smithy toolset does not offer anything to distinguish between an absence of value and a value set to null during (de) serialisation. 
 
-In order to differentiate the two, for example in order to allow a HTTP server to implement merge patch semantics or return explicit null rather than silently dropping a field, you can use the `alloy.nullable` trait on members of a structure shape. For example:
+In order to differentiate the two, for example in order to allow a HTTP server to implement merge patch semantics or return explicit null rather than silently dropping a field, you can use the `alloy#nullable` trait on members of a structure shape. For example:
 
 ```smithy
 namespace example
@@ -30,7 +30,7 @@ import smithy4s.schema.Schema._
 final case class Foo(a: Option[Nullable[Int]] = None)
 
 object Foo extends ShapeTag.Companion[Foo] {
-  val id: ShapeId = ShapeId("example", "FooIsh")
+  val id: ShapeId = ShapeId("example", "Foo")
 
   val hints: Hints = Hints.empty
 
@@ -54,4 +54,4 @@ The annotation `@nullable` can be combined with both `@required` and `@default`,
 * annotating as `@default` works the same as default values for non-nullable fields, with the exception that the default can be set to null and [not automatically adjusted into a "zero value"](../03-default-values.md)
 * annotating a collection as `@sparse` will render that collections value type as `Nullable` rather than `Option`
 
-In both cases, the resulting Scala type of the field will be `smithy.Nullable[T]`.
+In both cases, the resulting Scala type of the field will be `smithy4s.Nullable[T]`.

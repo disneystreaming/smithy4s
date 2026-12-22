@@ -9,7 +9,7 @@ title: Deriving CLIs
 - Let's revisit our HelloWorld smithy definition from the [Quickstart](../01-overview/02-quickstart.md)
 
 ```smithy
-namespace smithy4s.hello
+namespace smithy4s.example.hello
 
 use alloy#simpleRestJson
 

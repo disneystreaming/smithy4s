@@ -5,7 +5,7 @@ title: SimpleRestJson client
 
 The `smithy4s-http4s` module provides functions that transform low-level http4s clients into high-level stubs, provided the corresponding service definitions (in smithy) are annotated with the `alloy#simpleRestJson` protocol.
 - Uri is optional as it will default to http://localhost:8080
-- the max arity of json array decoder is 1024 by default, but can be changed by calling withMaxArity on the RestJsonBuilder object
+- the max arity of json array decoder is 1024 by default, but can be changed by calling withMaxArity on the SimpleRestJsonBuilder object
 
 In `build.sbt`
 
@@ -97,12 +97,12 @@ structure ServiceUnavailableError {
 
 @error("client")
 structure CatchAllClientError {
-  message String
+  message: String
 }
 
 @error("server")
 structure CatchAllServerError {
-  message String
+  message: String
 }
 ```
 

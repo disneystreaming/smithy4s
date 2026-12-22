@@ -27,7 +27,9 @@ When the `alloy#openEnum` trait is present, it makes it so the enumeration is re
 ```scala
 case object SQUARE extends Shape
 case object CIRCLE extends Shape
-final case class $Unknown(value: String) extends Shape
+final case class $Unknown(str: String) extends Shape
 ```
+
+For `intEnum` shapes, the extra case holds an `Int` instead: `final case class $Unknown(int: Int) extends IntShape`.
 
 Note that the leading `$` is added onto the `Unknown` case to prevent potential collisions with actual enum values.
