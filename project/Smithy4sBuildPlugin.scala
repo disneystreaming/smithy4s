@@ -151,6 +151,7 @@ object Smithy4sBuildPlugin extends AutoPlugin {
     val smithySpecs              = SettingKey[Seq[File]]("smithySpecs")
     val genSmithyOutput          = SettingKey[File]("genSmithyOutput")
     val genSmithyResourcesOutput = SettingKey[File]("genSmithyResourcesOutput")
+    val genSmithyAll             = TaskKey[(Seq[File], Seq[File])]("genSmithyAll", "Runs smithy4s codegen for the build's own modules, returning (sources, resources)")
     val allowedNamespaces        = SettingKey[Seq[String]]("allowedNamespaces")
     val smithy4sModelTransformers = SettingKey[Seq[String]]("smithy4sModelTransformers")
     val smithy4sDependencies     = SettingKey[Seq[ModuleID]]("smithy4sDependencies")
