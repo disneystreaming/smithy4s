@@ -62,8 +62,13 @@ object RefinementProvider extends LowPriorityImplicits {
         Surjection(v => underlying.make(c).apply(v).map(_ => v), identity)
       )(underlying.tag)
 
+  // A string is measured in code points, as smithy-java does,
+  // so a surrogate pair counts as one
+  private[smithy4s] def codePointCount(s: String): Int =
+    s.codePointCount(0, s.length)
+
   implicit val stringLengthConstraint: Simple[Length, String] =
-    lengthConstraint[String](_.length)
+    lengthConstraint[String](codePointCount)
 
   implicit val blobLengthConstraint: Simple[Length, Blob] =
     lengthConstraint[Blob](_.size)
@@ -224,7 +229,9 @@ private[smithy4s] trait LowPriorityImplicits {
 
   implicit def enumLengthConstraint[E <: Enumeration.Value]
       : RefinementProvider[Length, E, E] =
-    new RefinementProvider.LengthConstraint[E](e => e.stringValue.size)
+    new RefinementProvider.LengthConstraint[E](e =>
+      RefinementProvider.codePointCount(e.stringValue)
+    )
 
   implicit def enumRangeConstraint[E <: Enumeration.Value]
       : RefinementProvider[Range, E, E] =
