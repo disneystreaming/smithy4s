@@ -44,7 +44,8 @@ private[codegen] final case class CodegenInput(
     transformers: List[String],
     localJars: List[CodegenInput.Files],
     smithyBuild: Option[CodegenInput.Files],
-    allowDefaultRepositories: Boolean
+    allowDefaultRepositories: Boolean,
+    targetScalaVersion: Option[String]
 ) {
 
   def toArgs(converter: FileConverter): CodegenArgs = {
@@ -62,7 +63,8 @@ private[codegen] final case class CodegenInput(
       transformers = transformers,
       localJars = localJars.map(files => path(files.ref)),
       smithyBuild = smithyBuild.map(files => path(files.ref)),
-      allowDefaultRepositories = allowDefaultRepositories
+      allowDefaultRepositories = allowDefaultRepositories,
+      targetScalaVersion = targetScalaVersion
     )
   }
 }
@@ -115,7 +117,7 @@ private[codegen] object CodegenInput {
   }
 
   // format: off
-  private type Fields = String :*: List[Files] :*: VirtualFileRef :*: VirtualFileRef :*: Set[FileType] :*: Option[Set[String]] :*: Option[Set[String]] :*: List[String] :*: List[String] :*: List[Files] :*: Option[Files] :*: Boolean :*: LNil
+  private type Fields = String :*: List[Files] :*: VirtualFileRef :*: VirtualFileRef :*: Set[FileType] :*: Option[Set[String]] :*: Option[Set[String]] :*: List[String] :*: List[String] :*: List[Files] :*: Option[Files] :*: Boolean :*: Option[String] :*: LNil
   // format: on
 
   given IsoLList.Aux[CodegenInput, Fields] =
@@ -133,6 +135,7 @@ private[codegen] object CodegenInput {
           ("localJars", in.localJars) :*:
           ("smithyBuild", in.smithyBuild) :*:
           ("allowDefaultRepositories", in.allowDefaultRepositories) :*:
+          ("targetScalaVersion", in.targetScalaVersion) :*:
           LNil
       },
       {
@@ -147,7 +150,8 @@ private[codegen] object CodegenInput {
             (_, transformers) :*:
             (_, localJars) :*:
             (_, smithyBuild) :*:
-            (_, allowDefaultRepositories) :*: LNil =>
+            (_, allowDefaultRepositories) :*:
+            (_, targetScalaVersion) :*: LNil =>
           CodegenInput(
             smithy4sVersion,
             specs,
@@ -160,7 +164,8 @@ private[codegen] object CodegenInput {
             transformers,
             localJars,
             smithyBuild,
-            allowDefaultRepositories
+            allowDefaultRepositories,
+            targetScalaVersion
           )
       }
     )

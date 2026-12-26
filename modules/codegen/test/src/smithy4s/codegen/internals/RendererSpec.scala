@@ -94,6 +94,106 @@ final class RendererSpec extends munit.ScalaCheckSuite {
     assert(definition.contains(requiredString))
   }
 
+  private def orderedMapDefinition(targetScalaVersion: String): String = {
+    val smithy =
+      """
+        |$version: "2"
+        |
+        |namespace repro
+        |
+        |use alloy#preserveKeyOrder
+        |
+        |@preserveKeyOrder
+        |map Ordered {
+        |  key: String
+        |  value: String
+        |}
+        |""".stripMargin
+
+    generateScalaCodeForTarget(targetScalaVersion, smithy).values
+      .find(_.contains("object Ordered"))
+      .getOrElse(
+        fail("No generated scala file contains valid Ordered definition")
+      )
+  }
+
+  test("preserveKeyOrder renders ListMap when targeting Scala 2.12") {
+    val definition = orderedMapDefinition("2.12.21")
+
+    assert(definition.contains("import scala.collection.immutable.ListMap"))
+    assert(
+      definition.contains(
+        "object Ordered extends Newtype[ListMap[String, String]]"
+      )
+    )
+    assert(
+      definition.contains(
+        "val underlyingSchema: Schema[ListMap[String, String]] = seqMap(string, string)"
+      )
+    )
+  }
+
+  test("preserveKeyOrder renders SeqMap when targeting Scala 2.13") {
+    val definition = orderedMapDefinition("2.13.18")
+
+    assert(definition.contains("import scala.collection.immutable.SeqMap"))
+    assert(
+      definition.contains(
+        "object Ordered extends Newtype[SeqMap[String, String]]"
+      )
+    )
+    assert(
+      definition.contains(
+        "val underlyingSchema: Schema[SeqMap[String, String]] = seqMap(string, string)"
+      )
+    )
+  }
+
+  test("preserveKeyOrder renders SeqMap when targeting Scala 3") {
+    val definition = orderedMapDefinition("3.3.6")
+
+    assert(definition.contains("import scala.collection.immutable.SeqMap"))
+    assert(
+      definition.contains(
+        "object Ordered extends Newtype[SeqMap[String, String]]"
+      )
+    )
+    assert(
+      definition.contains(
+        "val underlyingSchema: Schema[SeqMap[String, String]] = seqMap(string, string)"
+      )
+    )
+  }
+
+  test("preserveKeyOrder structure fields use the target collection type") {
+    val smithy =
+      """
+        |$version: "2"
+        |
+        |namespace repro
+        |
+        |use alloy#preserveKeyOrder
+        |
+        |@preserveKeyOrder
+        |map Ordered {
+        |  key: String
+        |  value: String
+        |}
+        |
+        |structure UsesOrdered {
+        |  ordered: Ordered
+        |}
+        |""".stripMargin
+
+    val scala2 =
+      generateScalaCodeForTarget("2.12.21", smithy)("repro.UsesOrdered")
+    val scala3 =
+      generateScalaCodeForTarget("3.3.6", smithy)("repro.UsesOrdered")
+
+    assert(scala2.contains("ordered: Option[ListMap[String, String]]"))
+    assert(scala3.contains("ordered: Option[SeqMap[String, String]]"))
+  }
+
   test("enum trait hints should be preserved") {
     val smithy = s"""
                     |$$version: "2.0"

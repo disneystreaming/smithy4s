@@ -39,7 +39,8 @@ private[internals] case class CompilationUnit(
     rawNamespace: String,
     declarations: List[Decl],
     rendererConfig: Renderer.Config,
-    packageConfig: PackageConfig
+    packageConfig: PackageConfig,
+    targetScalaVersion: String
 ) {
   val namespace: String =
     packageConfig
@@ -358,9 +359,15 @@ private[internals] object CollectionType {
 }
 
 private[internals] sealed abstract class MapType(val tpe: NameRef)
-private[internals] object MapType extends MapTypeCompanionPlatform {
+private[internals] object MapType {
   case object Map extends MapType(NameRef("scala.collection.immutable.Map"))
-  case object SeqMap extends MapType(seqMapRef)
+  case object SeqMap
+      extends MapType(NameRef("scala.collection.immutable.SeqMap"))
+
+  val listMapRef: NameRef = NameRef("scala.collection.immutable.ListMap")
+
+  def seqMapRef(targetScalaVersion: String): NameRef =
+    if (targetScalaVersion.startsWith("2.12")) listMapRef else SeqMap.tpe
 }
 
 private[internals] sealed trait Hint {

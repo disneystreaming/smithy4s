@@ -32,7 +32,8 @@ final case class CodegenArgs(
     transformers: List[String],
     localJars: List[os.Path],
     smithyBuild: Option[os.Path],
-    allowDefaultRepositories: Boolean = true
+    allowDefaultRepositories: Boolean = true,
+    targetScalaVersion: Option[String] = None
 ) {
   def skipScala: Boolean = skip(FileType.Scala)
   def skipOpenapi: Boolean = skip(FileType.Openapi)

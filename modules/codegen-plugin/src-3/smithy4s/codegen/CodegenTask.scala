@@ -44,6 +44,7 @@ private[codegen] object CodegenTask {
     val repositories = (conf / resolvers).value.toList.collect {
       case m: MavenRepository => m.root
     }
+    val allowDefaultRepos = (conf / smithy4sAllowDefaultRepositories).value
     val skipResources: Set[FileType] =
       if ((conf / smithy4sSmithyLibrary).value) Set.empty
       else Set(FileType.Resource)
@@ -66,7 +67,8 @@ private[codegen] object CodegenTask {
       localJars = localJars,
       smithyBuild = (conf / smithyBuild).value
         .map(file => CodegenInput.Files.of(file.toPath, converter)),
-      allowDefaultRepositories = (conf / smithy4sAllowDefaultRepositories).value
+      allowDefaultRepositories = allowDefaultRepos,
+      targetScalaVersion = Some((conf / scalaVersion).value)
     )
   }
 

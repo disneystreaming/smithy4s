@@ -74,7 +74,9 @@ object CommandParsingSpec extends FunSuite {
         "t1,t2",
         "--local-jars",
         "lib1.jar,lib2.jar",
-        "--no-default-repositories"
+        "--no-default-repositories",
+        "--target-scala-version",
+        "2.12.21"
       )
     )
 
@@ -101,7 +103,8 @@ object CommandParsingSpec extends FunSuite {
                 os.pwd / "lib2.jar"
               ),
               smithyBuild = Some(os.pwd / "smithy-build.json"),
-              allowDefaultRepositories = false
+              allowDefaultRepositories = false,
+              targetScalaVersion = Some("2.12.21")
             )
           )
         )
