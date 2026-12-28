@@ -270,47 +270,47 @@ private[internals] class Renderer(compilationUnit: CompilationUnit) { self =>
   }
 
   def renderPackageContents: Option[Lines] = {
-    val typeAliases = compilationUnit.declarations
-      .collect {
-        case TypeAlias(_, name, _, _, _, hints) =>
-          (name, hints)
-        case ValidatedTypeAlias(_, name, _, _, hints) =>
-          (name, hints)
-      }
-      .sortBy(_._1)
-      .map { case (name, hints) =>
-        lines(
-          documentationAnnotation(hints),
-          deprecationAnnotation(hints),
-          line"type $name = ${compilationUnit.namespace}.${name}.Type"
-        )
-      }
+    val packageObjectDeclarations = compilationUnit.packageObjectDeclarations
+    if (packageObjectDeclarations.isEmpty) None
+    else {
+      val typeAliases = packageObjectDeclarations
+        .collect {
+          case TypeAlias(_, name, _, _, _, hints) =>
+            (name, hints)
+          case ValidatedTypeAlias(_, name, _, _, hints) =>
+            (name, hints)
+        }
+        .sortBy(_._1)
+        .map { case (name, hints) =>
+          lines(
+            documentationAnnotation(hints),
+            deprecationAnnotation(hints),
+            line"type $name = ${compilationUnit.namespace}.${name}.Type"
+          )
+        }
 
-    val serviceAliases =
-      compilationUnit.declarations.map(renderDeclPackageContents)
+      val serviceAliases =
+        packageObjectDeclarations.map(renderDeclPackageContents)
 
-    val packageContents = lines(serviceAliases, newline, typeAliases, newline)
+      val packageContents = lines(serviceAliases, newline, typeAliases, newline)
 
-    packageContents.some
-      .filterNot(_.isBlank)
-      .map { contents =>
-        block(
-          line"package object ${compilationUnit.namespace.split('.').last}"
-        )(
-          contents
-        )
-      }
-      .map { blk =>
-        val parts = compilationUnit.namespace.split('.').filter(_.nonEmpty)
+      val blk = block(
+        line"package object ${compilationUnit.namespace.split('.').last}"
+      )(
+        packageContents
+      )
+      val parts = compilationUnit.namespace.split('.').filter(_.nonEmpty)
 
-        if (parts.size > 1) {
+      if (parts.size > 1) {
+        Some(
           lines(
             line"package ${parts.dropRight(1).mkString(".")}",
             newline,
             blk
           )
-        } else blk
-      }
+        )
+      } else Some(blk)
+    }
   }
 
   private def renderDeclPackageContents(decl: Decl): Lines = decl match {

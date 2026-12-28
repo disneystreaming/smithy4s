@@ -256,16 +256,22 @@ private[codegen] object CodegenImpl { self =>
   private[internals] def generate(
       model: Model,
       namespaces: List[String]
-  ): List[(os.RelPath, Renderer.Result)] =
-    namespaces.flatMap { ns =>
-      val cu = SmithyToIR(model, ns)
-      val amended = CollisionAvoidance(cu)
+  ): List[(os.RelPath, Renderer.Result)] = {
+    val compilationUnits = namespaces.map(ns => SmithyToIR(model, ns))
+    val packageObjectNamespaces = compilationUnits.collect {
+      case compilationUnit if compilationUnit.generatesPackageObject =>
+        compilationUnit.remappedNamespace
+    }.toSet
+
+    compilationUnits.flatMap { cu =>
+      val amended = CollisionAvoidance(cu, packageObjectNamespaces)
       Renderer(amended).map { result =>
         val relPath =
           os.RelPath(result.namespace.split('.').toIndexedSeq, ups = 0)
         (relPath, result)
       }
     }
+  }
 
   def dumpModel(args: DumpModelArgs): String = {
     val (_, model) = ModelLoader.load(
