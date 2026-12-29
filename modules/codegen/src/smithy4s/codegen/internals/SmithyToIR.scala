@@ -63,7 +63,8 @@ private[codegen] object SmithyToIR {
 
   def apply(
       model: Model,
-      namespace: String
+      namespace: String,
+      targetScalaVersion: String
   ): CompilationUnit = {
     val smithyToIR = new SmithyToIR(model, namespace)
     val localConfig = PackageConfig.load(model.getMetadata().asScala.toMap)
@@ -82,7 +83,8 @@ private[codegen] object SmithyToIR {
       namespace,
       smithyToIR.allDecls,
       smithyToIR.rendererConfig,
-      packageConfig
+      packageConfig,
+      targetScalaVersion
     )
     PackageRemapper(PostProcessor(raw))
   }
