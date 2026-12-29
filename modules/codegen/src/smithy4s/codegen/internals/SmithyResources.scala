@@ -39,7 +39,11 @@ private[smithy4s] object SmithyResources {
 
     val localSmithyFiles = specs.flatMap { spec =>
       if (os.isDir(spec))
-        os.walk(spec).filter(f => Set("smithy", "json").contains(f.ext))
+        // Sorted: os.walk lists files in the filesystem's order, which differs between machines, and this order
+        // ends up in the manifest.
+        os.walk(spec)
+          .filter(f => Set("smithy", "json").contains(f.ext))
+          .sortBy(_.toString)
       else if (Set("smithy", "json").contains(spec.ext)) List(spec)
       else Nil
     }
@@ -73,7 +77,7 @@ private[smithy4s] object SmithyResources {
 
     val metadataFileEntry = CodegenEntry.FromMemory(
       metadataFile,
-      metadataFileRelPaths.mkString(System.lineSeparator())
+      metadataFileRelPaths.mkString("\n")
     )
 
     val localSmithyFilesEntries = localSmithyFiles
