@@ -94,6 +94,106 @@ final class RendererSpec extends munit.ScalaCheckSuite {
     assert(definition.contains(requiredString))
   }
 
+  private def orderedMapDefinition(targetScalaVersion: String): String = {
+    val smithy =
+      """
+        |$version: "2"
+        |
+        |namespace repro
+        |
+        |use alloy#preserveKeyOrder
+        |
+        |@preserveKeyOrder
+        |map Ordered {
+        |  key: String
+        |  value: String
+        |}
+        |""".stripMargin
+
+    generateScalaCodeForTarget(targetScalaVersion, smithy).values
+      .find(_.contains("object Ordered"))
+      .getOrElse(
+        fail("No generated scala file contains valid Ordered definition")
+      )
+  }
+
+  test("preserveKeyOrder renders ListMap when targeting Scala 2.12") {
+    val definition = orderedMapDefinition("2.12.21")
+
+    assert(definition.contains("import scala.collection.immutable.ListMap"))
+    assert(
+      definition.contains(
+        "object Ordered extends Newtype[ListMap[String, String]]"
+      )
+    )
+    assert(
+      definition.contains(
+        "val underlyingSchema: Schema[ListMap[String, String]] = seqMap(string, string)"
+      )
+    )
+  }
+
+  test("preserveKeyOrder renders SeqMap when targeting Scala 2.13") {
+    val definition = orderedMapDefinition("2.13.18")
+
+    assert(definition.contains("import scala.collection.immutable.SeqMap"))
+    assert(
+      definition.contains(
+        "object Ordered extends Newtype[SeqMap[String, String]]"
+      )
+    )
+    assert(
+      definition.contains(
+        "val underlyingSchema: Schema[SeqMap[String, String]] = seqMap(string, string)"
+      )
+    )
+  }
+
+  test("preserveKeyOrder renders SeqMap when targeting Scala 3") {
+    val definition = orderedMapDefinition("3.3.6")
+
+    assert(definition.contains("import scala.collection.immutable.SeqMap"))
+    assert(
+      definition.contains(
+        "object Ordered extends Newtype[SeqMap[String, String]]"
+      )
+    )
+    assert(
+      definition.contains(
+        "val underlyingSchema: Schema[SeqMap[String, String]] = seqMap(string, string)"
+      )
+    )
+  }
+
+  test("preserveKeyOrder structure fields use the target collection type") {
+    val smithy =
+      """
+        |$version: "2"
+        |
+        |namespace repro
+        |
+        |use alloy#preserveKeyOrder
+        |
+        |@preserveKeyOrder
+        |map Ordered {
+        |  key: String
+        |  value: String
+        |}
+        |
+        |structure UsesOrdered {
+        |  ordered: Ordered
+        |}
+        |""".stripMargin
+
+    val scala2 =
+      generateScalaCodeForTarget("2.12.21", smithy)("repro.UsesOrdered")
+    val scala3 =
+      generateScalaCodeForTarget("3.3.6", smithy)("repro.UsesOrdered")
+
+    assert(scala2.contains("ordered: Option[ListMap[String, String]]"))
+    assert(scala3.contains("ordered: Option[SeqMap[String, String]]"))
+  }
+
   test("enum trait hints should be preserved") {
     val smithy = s"""
                     |$$version: "2.0"
@@ -932,6 +1032,58 @@ final class RendererSpec extends munit.ScalaCheckSuite {
       !definition.contains(
         """scala.math.BigDecimal("9007199254740992")"""
       )
+    )
+  }
+
+  test("typeclass instances are rendered in a stable order") {
+    // Several traits, so that an unordered (hash-based) traversal is very unlikely to match the expected order by chance.
+    val smithy =
+      """
+        |$version: "2.0"
+        |
+        |namespace smithy4s.example
+        |
+        |use smithy4s.meta#typeclass
+        |
+        |@trait
+        |@typeclass(targetType: "test.TcOne", interpreter: "test.TcOneInterpreter")
+        |structure one {}
+        |
+        |@trait
+        |@typeclass(targetType: "test.TcTwo", interpreter: "test.TcTwoInterpreter")
+        |structure two {}
+        |
+        |@trait
+        |@typeclass(targetType: "test.TcThree", interpreter: "test.TcThreeInterpreter")
+        |structure three {}
+        |
+        |@trait
+        |@typeclass(targetType: "test.TcFour", interpreter: "test.TcFourInterpreter")
+        |structure four {}
+        |
+        |@trait
+        |@typeclass(targetType: "test.TcFive", interpreter: "test.TcFiveInterpreter")
+        |structure five {}
+        |
+        |@trait
+        |@typeclass(targetType: "test.TcSix", interpreter: "test.TcSixInterpreter")
+        |structure six {}
+        |
+        |@one @two @three @four @five @six
+        |structure Foo {}
+        |""".stripMargin
+
+    val definition = generateScalaCode(smithy)("smithy4s.example.Foo")
+    val renderedInstances = definition.linesIterator
+      .map(_.trim)
+      .filter(_.startsWith("implicit val foo"))
+      .map(_.stripPrefix("implicit val ").takeWhile(_ != ':'))
+      .toList
+
+    // Sorted by the typeclass trait's shape id.
+    assertEquals(
+      renderedInstances,
+      List("fooFive", "fooFour", "fooOne", "fooSix", "fooThree", "fooTwo")
     )
   }
 }

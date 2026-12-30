@@ -39,7 +39,8 @@ private[internals] case class CompilationUnit(
     rawNamespace: String,
     declarations: List[Decl],
     rendererConfig: Renderer.Config,
-    packageConfig: PackageConfig
+    packageConfig: PackageConfig,
+    targetScalaVersion: String
 ) {
   val namespace: String =
     packageConfig
@@ -340,7 +341,9 @@ private[internals] object Type {
   case class PrimitiveType(prim: Primitive) extends Type
   case class ExternalType(
       name: String,
-      fullyQualifiedName: String,
+      // Left: a generated shape (alloy#structurePattern's target), renamed and
+      // remapped as the shape is. Right: a class named by the user, used as it is.
+      target: Either[Type.Ref, String],
       typeParameters: List[Type],
       providerImport: Option[String],
       underlyingTpe: Type,
@@ -358,9 +361,15 @@ private[internals] object CollectionType {
 }
 
 private[internals] sealed abstract class MapType(val tpe: NameRef)
-private[internals] object MapType extends MapTypeCompanionPlatform {
+private[internals] object MapType {
   case object Map extends MapType(NameRef("scala.collection.immutable.Map"))
-  case object SeqMap extends MapType(seqMapRef)
+  case object SeqMap
+      extends MapType(NameRef("scala.collection.immutable.SeqMap"))
+
+  val listMapRef: NameRef = NameRef("scala.collection.immutable.ListMap")
+
+  def seqMapRef(targetScalaVersion: String): NameRef =
+    if (targetScalaVersion.startsWith("2.12")) listMapRef else SeqMap.tpe
 }
 
 private[internals] sealed trait Hint {

@@ -160,7 +160,7 @@ private class PackageRemapper(config: PackageConfig) {
     case Nullable(under)  => Nullable(modType(under))
     case Type.ExternalType(
           name,
-          fqn,
+          target,
           typeParams,
           pFqn,
           under,
@@ -168,7 +168,7 @@ private class PackageRemapper(config: PackageConfig) {
         ) =>
       Type.ExternalType(
         name,
-        fqn,
+        target.left.map(modRef),
         typeParams.map(modType),
         pFqn,
         modType(under),

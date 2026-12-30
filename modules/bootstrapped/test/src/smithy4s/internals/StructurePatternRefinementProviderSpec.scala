@@ -308,6 +308,14 @@ final class StructurePatternRefinementProviderSpec extends FunSuite {
     runDecode("{tenant}/{resource}", "acme/", value, shouldFail = true)
   }
 
+  test("generated structure pattern whose target name isn't capitalised") {
+    import smithy4s.example._
+    val value = LowercaseTargetPattern(LowercasePatternTarget("blah", 101))
+    val document = Document.encode(value)
+    assertEquals(document, Document.fromString("blah-101"))
+    assertEquals(document.decode[LowercaseTargetPattern], Right(value))
+  }
+
   private def runEncode[A](pattern: String, input: A, expect: String)(implicit
       sch: Schema[A],
       loc: Location

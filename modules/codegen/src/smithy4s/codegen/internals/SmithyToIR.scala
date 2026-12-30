@@ -63,7 +63,8 @@ private[codegen] object SmithyToIR {
 
   def apply(
       model: Model,
-      namespace: String
+      namespace: String,
+      targetScalaVersion: String
   ): CompilationUnit = {
     val smithyToIR = new SmithyToIR(model, namespace)
     val localConfig = PackageConfig.load(model.getMetadata().asScala.toMap)
@@ -82,7 +83,8 @@ private[codegen] object SmithyToIR {
       namespace,
       smithyToIR.allDecls,
       smithyToIR.rendererConfig,
-      packageConfig
+      packageConfig,
+      targetScalaVersion
     )
     PackageRemapper(PostProcessor(raw))
   }
@@ -697,7 +699,7 @@ private[codegen] class SmithyToIR(
               }
               Type.ExternalType(
                 shape.name,
-                refined.getTargetType(),
+                Right(refined.getTargetType()),
                 if (refined.getParameterised()) baseTypeParams else List.empty,
                 refined.getProviderImport().asScala,
                 base,
@@ -706,7 +708,9 @@ private[codegen] class SmithyToIR(
             case (trt, ExternalTypeInfo.StructurePatternInfo(pattern)) =>
               Type.ExternalType(
                 shape.name,
-                s"${pattern.getTarget.namespace}.${pattern.getTarget.name}",
+                Left(
+                  Type.Ref(pattern.getTarget.namespace, pattern.getTarget.name)
+                ),
                 List.empty,
                 Some("smithy4s.internals.StructurePatternRefinementProvider._"),
                 base,
@@ -1065,6 +1069,9 @@ private[codegen] class SmithyToIR(
         )
       }
       .toList
+      // Sorted so the generated code is stable: the flatMap above builds a hash map keyed by Trait, and trait hash codes
+      // depend on the identity hash of the NodeType enum (via Node#hashCode), so its iteration order changes between JVM runs.
+      .sortBy(_.id)
   }
 
   @annotation.nowarn(
@@ -1648,7 +1655,7 @@ private[codegen] class SmithyToIR(
     def unapply(tpe: Type): Boolean = tpe match {
       case Type.ExternalType(
             _,
-            fqn,
+            Right(fqn),
             _,
             _,
             Type.PrimitiveType(Primitive.String),

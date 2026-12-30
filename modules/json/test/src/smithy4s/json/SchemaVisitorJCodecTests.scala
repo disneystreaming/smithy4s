@@ -652,6 +652,32 @@ class SchemaVisitorJCodecTests() extends FunSuite {
     expect.same(decoded, doc)
   }
 
+  test(
+    "document arrays derived from decoded arrays via collection operations can be encoded"
+  ) {
+    val decoded = readFromString[Document]("""[1,2]""")
+    val xs = decoded match {
+      case Document.DArray(xs) => xs
+      case other               => fail(s"Expected an array, got $other")
+    }
+    val extra = Document.fromString("x")
+
+    val cases = List(
+      "map" -> xs.map(identity),
+      "updated" -> xs.updated(0, extra),
+      "appended" -> (xs :+ extra)
+    )
+
+    val docs = cases.map { case (label, values) =>
+      label -> (Document.DArray(values): Document)
+    }
+    val roundTripped = docs.map { case (label, doc) =>
+      label -> readFromString[Document](writeToString(doc))
+    }
+
+    expect.same(roundTripped, docs)
+  }
+
   test("Range checks are performed correctly") {
     val json = """{"qty":0}"""
     val result = util.Try(readFromString[RangeCheck](json))
