@@ -1,0 +1,6 @@
+> installNativeChecks
+> reload
+
+# Another checkout of the same build, elsewhere on the disk, reuses the cache entries (sbt 2)
+> checkOutputs
+> checkSecondCheckout

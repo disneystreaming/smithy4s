@@ -259,7 +259,8 @@ trait Smithy4sModuleCommon extends ScalaModule {
       transformers = smithy4sModelTransformers(),
       localJars = allLocalJars,
       smithyBuild = smithyBuildFile,
-      allowDefaultRepositories = smithy4sAllowDefaultRepositories()
+      allowDefaultRepositories = smithy4sAllowDefaultRepositories(),
+      targetScalaVersion = Some(scalaVersion())
     )
 
     Smithy4s.generateToDisk(args)
