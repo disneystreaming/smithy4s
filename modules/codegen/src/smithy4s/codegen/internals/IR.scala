@@ -341,7 +341,9 @@ private[internals] object Type {
   case class PrimitiveType(prim: Primitive) extends Type
   case class ExternalType(
       name: String,
-      fullyQualifiedName: String,
+      // Left: a generated shape (alloy#structurePattern's target), renamed and
+      // remapped as the shape is. Right: a class named by the user, used as it is.
+      target: Either[Type.Ref, String],
       typeParameters: List[Type],
       providerImport: Option[String],
       underlyingTpe: Type,
