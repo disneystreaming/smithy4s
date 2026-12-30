@@ -699,7 +699,7 @@ private[codegen] class SmithyToIR(
               }
               Type.ExternalType(
                 shape.name,
-                refined.getTargetType(),
+                Right(refined.getTargetType()),
                 if (refined.getParameterised()) baseTypeParams else List.empty,
                 refined.getProviderImport().asScala,
                 base,
@@ -708,14 +708,13 @@ private[codegen] class SmithyToIR(
             case (trt, ExternalTypeInfo.StructurePatternInfo(pattern)) =>
               Type.ExternalType(
                 shape.name,
-                s"${pattern.getTarget.namespace}.${pattern.getTarget.name}",
+                Left(
+                  Type.Ref(pattern.getTarget.namespace, pattern.getTarget.name)
+                ),
                 List.empty,
                 Some("smithy4s.internals.StructurePatternRefinementProvider._"),
                 base,
-                unfoldTrait(trt),
-                Some(
-                  Type.Ref(pattern.getTarget.namespace, pattern.getTarget.name)
-                )
+                unfoldTrait(trt)
               )
           }
           .getOrElse(base)
@@ -1656,11 +1655,10 @@ private[codegen] class SmithyToIR(
     def unapply(tpe: Type): Boolean = tpe match {
       case Type.ExternalType(
             _,
-            fqn,
+            Right(fqn),
             _,
             _,
             Type.PrimitiveType(Primitive.String),
-            _,
             _
           ) if fqn === "smithy4s.ShapeId" =>
         true

@@ -132,8 +132,7 @@ private[internals] object CollisionAvoidance {
         value = modType(value),
         valueHints = valueHints.map(modHint(_))
       )
-    case Type.Ref(namespace, name) =>
-      Type.Ref(namespace, protectKeyword(name.capitalize))
+    case ref: Type.Ref => modRef(ref)
     case Alias(namespace, name, tpe, isUnwrapped) =>
       val protectedName = protectKeyword(name.capitalize)
       val unwrapped = isUnwrapped | (protectedName != name.capitalize)
@@ -141,25 +140,14 @@ private[internals] object CollisionAvoidance {
     case ValidatedAlias(namespace, name, tpe) =>
       ValidatedAlias(namespace, protectKeyword(name.capitalize), modType(tpe))
     case PrimitiveType(prim) => PrimitiveType(prim)
-    case ExternalType(
-          name,
-          fqn,
-          typeParams,
-          pFqn,
-          under,
-          refinementHint,
-          generatedTarget
-        ) =>
+    case ExternalType(name, target, typeParams, pFqn, under, refinementHint) =>
       ExternalType(
         protectKeyword(name.capitalize),
-        fqn,
+        target.left.map(modRef),
         typeParams,
         pFqn,
         modType(under),
-        modNativeHint(refinementHint),
-        generatedTarget.map(ref =>
-          Type.Ref(ref.namespace, protectKeyword(ref.name.capitalize))
-        )
+        modNativeHint(refinementHint)
       )
     case Nullable(underlying) => Nullable(modType(underlying))
   }

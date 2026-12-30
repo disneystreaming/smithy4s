@@ -74,6 +74,7 @@ package object example {
     *   listFoo
     */
   type ListWithMemberHints = smithy4s.example.ListWithMemberHints.Type
+  type LowercaseTargetPattern = smithy4s.example.LowercaseTargetPattern.Type
   /** @param key
     *   mapFoo
     * @param value

@@ -160,21 +160,19 @@ private class PackageRemapper(config: PackageConfig) {
     case Nullable(under)  => Nullable(modType(under))
     case Type.ExternalType(
           name,
-          fqn,
+          target,
           typeParams,
           pFqn,
           under,
-          refinementHint,
-          generatedTarget
+          refinementHint
         ) =>
       Type.ExternalType(
         name,
-        fqn,
+        target.left.map(modRef),
         typeParams.map(modType),
         pFqn,
         modType(under),
-        modNativeHint(refinementHint),
-        generatedTarget.map(modRef)
+        modNativeHint(refinementHint)
       )
   }
 

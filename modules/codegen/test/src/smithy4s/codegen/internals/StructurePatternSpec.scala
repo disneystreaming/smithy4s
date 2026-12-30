@@ -79,6 +79,22 @@ final class StructurePatternSpec extends munit.FunSuite {
     assert(refinementLine(code).contains("string.refined[Pair]("), code)
   }
 
+  test("a structurePattern target takes the package prefix") {
+    val prefix =
+      """metadata smithy4sCodegen = { packagePrefix: "gen" }"""
+    val shapes = s"""|$$version: "2"
+                     |
+                     |namespace shapes
+                     |
+                     |${pair("Pair")}""".stripMargin
+    val code =
+      generateScalaCode(pairString(prefix, "shapes#Pair", ""), shapes)(
+        "gen.test.PairString"
+      )
+    assert(code.contains("import gen.shapes.Pair"), code)
+    assert(refinementLine(code).contains("string.refined[Pair]("), code)
+  }
+
   test(
     "a structurePattern target takes the capitalised name its class is generated with"
   ) {
