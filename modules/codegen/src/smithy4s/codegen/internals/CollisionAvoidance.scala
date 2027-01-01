@@ -316,6 +316,12 @@ private[internals] object CollisionAvoidance {
     "notifyAll",
     "toString",
     "wait",
+    // Members of scala.Product that a case class field would override
+    // see https://github.com/disneystreaming/smithy4s/issues/1346
+    "productArity",
+    "productElementNames",
+    "productIterator",
+    "productPrefix",
 
     // scala 3 "regular" keywords
     // https://docs.scala-lang.org/scala3/guides/migration/incompat-syntactic.html#restricted-keywords
