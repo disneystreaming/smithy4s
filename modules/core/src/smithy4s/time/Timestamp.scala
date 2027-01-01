@@ -378,6 +378,7 @@ object Timestamp extends TimestampCompanionPlatform {
     pos += 1
     val isNeg = ch == '-'
     if (isNeg) {
+      if (pos == len) error()
       ch = s.charAt(pos)
       pos += 1
     }
@@ -397,26 +398,21 @@ object Timestamp extends TimestampCompanionPlatform {
     if (epochSecond > 253402300799L) error()
     var nano = 0
     if (pos < len) {
-      ch = s.charAt(pos)
+      // anything after the seconds has to be a fraction of 1 to 9 digits
+      if (s.charAt(pos) != '.') error()
       pos += 1
-      if (ch == '.') {
-        var nanoDigitWeight = 100000000
-        while (
-          pos < len && {
-            ch = s.charAt(pos)
-            pos += 1
-            (ch >= '0' && ch <= '9') && nanoDigitWeight != 0
-          }
-        ) {
-          nano += (ch - '0') * nanoDigitWeight
-          nanoDigitWeight =
-            (nanoDigitWeight * 429496730L >> 32).toInt // divide a small positive int by 10
-        }
+      if (pos == len) error()
+      var nanoDigitWeight = 100000000
+      while (pos < len) {
+        ch = s.charAt(pos)
+        if (ch < '0' || ch > '9' || nanoDigitWeight == 0) error()
+        nano += (ch - '0') * nanoDigitWeight
+        nanoDigitWeight =
+          (nanoDigitWeight * 429496730L >> 32).toInt // divide a small positive int by 10
+        pos += 1
       }
     }
-    if (pos != len) error()
     new Timestamp(epochSecond, nano)
-
   }
 
   private[this] def parseHTTPDate(s: String): Timestamp = {

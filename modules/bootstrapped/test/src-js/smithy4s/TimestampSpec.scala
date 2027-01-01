@@ -144,6 +144,49 @@ class TimestampSpec() extends munit.FunSuite with munit.ScalaCheckSuite {
     }
   }
 
+  test("Parse EPOCH_SECONDS format rejects malformed numbers") {
+    List(
+      "1X",
+      "1.5X",
+      "1 ",
+      " 1",
+      "12345-",
+      "1.",
+      "1.1234567891",
+      "1,5",
+      "1e3",
+      "-",
+      "-.5",
+      ".5",
+      ""
+    ).foreach { str =>
+      val parsed = Timestamp.parse(str, TimestampFormat.EPOCH_SECONDS)
+      expect.same(parsed, None)
+    }
+  }
+
+  property("Parse EPOCH_SECONDS format with a trailing invalid character") {
+    val trailing = Gen.oneOf(
+      Gen.alphaChar,
+      Gen.oneOf(' ', '-', '+', '.', ',', ':', 'Z', '\n')
+    )
+    val number = for {
+      seconds <- Gen.choose(-62167219200L, 253402300799L)
+      fraction <- Gen.oneOf(
+        Gen.const(""),
+        Gen
+          .choose(1, 9)
+          .flatMap(Gen.listOfN(_, Gen.numChar))
+          .map("." + _.mkString)
+      )
+    } yield s"$seconds$fraction"
+    forAll(number, trailing) { (str: String, c: Char) =>
+      expect(Timestamp.parse(str, TimestampFormat.EPOCH_SECONDS).isDefined)
+      val parsed = Timestamp.parse(str + c, TimestampFormat.EPOCH_SECONDS)
+      expect.same(parsed, None)
+    }
+  }
+
   property("Parse EPOCH_SECONDS format with too many decimals") {
     forAll { (i: Int) =>
       val str = s"$i.${i % 1000}.${i % 1000}"
