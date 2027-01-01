@@ -39,6 +39,7 @@ import smithy4s.example.UntaggedUnion
 import smithy4s.example.{OpenEnumTest, OpenIntEnumTest}
 import smithy4s.schema.Schema._
 
+import scala.collection.compat.immutable.ArraySeq
 import scala.collection.immutable.ListMap
 import scala.util.Try
 import smithy4s.json.internals.JsoniterCodecCompilerImpl
@@ -630,6 +631,48 @@ class SchemaVisitorJCodecTests() extends FunSuite {
 
     expect.same(documentJson, expected)
     expect.same(decoded, doc)
+  }
+
+  test("document arrays backed by Object[] can be encoded") {
+    val objectArray: Array[Any] =
+      Array(Document.fromString("hello"), Document.fromInt(42))
+    val doc: Document = Document.DArray(
+      ArraySeq.unsafeWrapArray(objectArray).asInstanceOf[IndexedSeq[Document]]
+    )
+    val documentJson = writeToString(doc)
+    val expected =
+      """["hello",42]"""
+
+    val decoded = readFromString[Document](documentJson)
+
+    expect.same(documentJson, expected)
+    expect.same(decoded, doc)
+  }
+
+  test(
+    "document arrays derived from decoded arrays via collection operations can be encoded"
+  ) {
+    val decoded = readFromString[Document]("""[1,2]""")
+    val xs = decoded match {
+      case Document.DArray(xs) => xs
+      case other               => fail(s"Expected an array, got $other")
+    }
+    val extra = Document.fromString("x")
+
+    val cases = List(
+      "map" -> xs.map(identity),
+      "updated" -> xs.updated(0, extra),
+      "appended" -> (xs :+ extra)
+    )
+
+    val docs = cases.map { case (label, values) =>
+      label -> (Document.DArray(values): Document)
+    }
+    val roundTripped = docs.map { case (label, doc) =>
+      label -> readFromString[Document](writeToString(doc))
+    }
+
+    expect.same(roundTripped, docs)
   }
 
   test("Range checks are performed correctly") {

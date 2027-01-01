@@ -68,6 +68,13 @@ files are not rewritten; missing or modified files are restored without rerunnin
 generation. The public tasks still return the configured files, never internal staging
 files. Obsolete generated files are not removed automatically.
 
+Cache entries don't depend on where the build is checked out: another checkout of the
+same build, or another machine sharing a remote cache, restores the generated files to
+its own directories. This requires the inputs and destinations to be under one of sbt's
+`rootPaths`, such as the build itself or the coursier cache. An input elsewhere, e.g. a
+`Resolver.mavenLocal` resolver or a smithy directory outside of the build, makes the
+entry specific to that path.
+
 If you replace a File-returning task definition on sbt 2, wrap your replacement in
 `Def.uncached`, for example:
 

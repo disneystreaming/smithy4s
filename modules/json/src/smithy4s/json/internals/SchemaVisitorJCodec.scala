@@ -451,18 +451,18 @@ private[smithy4s] class SchemaVisitorJCodec(
         case a: DArray =>
           out.writeArrayStart()
           a.value match {
-            // short-circuiting on empty arrays to avoid the downcast to array of documents
-            // which has proven to be dangerous in Scala 3:
-            // https://github.com/disneystreaming/smithy4s/issues/1158
-            case x: ArraySeq[_] =>
-              if (x.isEmpty) ()
-              else {
-                val xs = x.unsafeArray.asInstanceOf[Array[Document]]
-                var i = 0
-                while (i < xs.length) {
-                  encodeValue(xs(i), out)
-                  i += 1
-                }
+            // Fast path: only safe when the backing array is actually Array[Document].
+            // ArraySeqs built without a ClassTag[Document] in scope (e.g. via `.map`,
+            // `.updated` or `:+` on an existing ArraySeq) are backed by Object[], and so
+            // can be the result of `decodeValue` after bytecode rewriting (shading/proguard).
+            // See https://github.com/disneystreaming/smithy4s/issues/1158
+            case x: ArraySeq[_]
+                if x.unsafeArray.isInstanceOf[Array[Document]] =>
+              val xs = x.unsafeArray.asInstanceOf[Array[Document]]
+              var i = 0
+              while (i < xs.length) {
+                encodeValue(xs(i), out)
+                i += 1
               }
             case xs =>
               xs.foreach(encodeValue(_, out))
