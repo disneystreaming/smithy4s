@@ -15,6 +15,18 @@ structure TestStructurePatternTarget {
     two: Integer
 }
 
+// The name of the target isn't capitalised, the name of its class is
+@structurePattern(pattern: "{one}-{two}", target: lowercasePatternTarget)
+string LowercaseTargetPattern
+
+structure lowercasePatternTarget {
+    @required
+    one: String
+
+    @required
+    two: Integer
+}
+
 @structurePattern(pattern: "{label}:{value}", target: TestUnionPatternTarget)
 string TestUnionPattern
 

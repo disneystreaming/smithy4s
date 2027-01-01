@@ -101,6 +101,14 @@ object CodegenCommand {
       )
       .orNone
 
+  val targetScalaVersionOpt: Opts[Option[String]] =
+    Opts
+      .option[String](
+        "target-scala-version",
+        "Scala version that the generated code should target. Defaults to the Scala version running the code generator"
+      )
+      .orNone
+
   val options =
     (
       outputOpt,
@@ -115,11 +123,12 @@ object CodegenCommand {
       localJarsOpt,
       specsArgs,
       smithyBuildOpt,
-      noDefaultRepositoriesOpt
+      noDefaultRepositoriesOpt,
+      targetScalaVersionOpt
     )
       .mapN {
         // format: off
-        case (output, resourseOutput, skip, discoverModels, allowedNS, excludedNS, repositories, dependencies, transformers, localJars, specsArgs, smithyBuild, allowDefaultRepositories) =>
+        case (output, resourseOutput, skip, discoverModels, allowedNS, excludedNS, repositories, dependencies, transformers, localJars, specsArgs, smithyBuild, allowDefaultRepositories, targetScalaVersion) =>
         // format: on
           val dependenciesWithDefaults = {
             import Defaults._
@@ -138,7 +147,8 @@ object CodegenCommand {
             transformers.getOrElse(List.empty),
             localJars.getOrElse(List.empty),
             smithyBuild,
-            allowDefaultRepositories
+            allowDefaultRepositories,
+            targetScalaVersion
           )
       }
 

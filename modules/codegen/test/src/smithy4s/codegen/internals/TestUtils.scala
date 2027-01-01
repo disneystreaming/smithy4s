@@ -36,10 +36,35 @@ object TestUtils {
     generateScalaCode(model)
   }
 
-  def generateScalaCode(model: Model): Map[String, String] = {
+  def generateScalaCodeForTarget(
+      targetScalaVersion: String,
+      smithySpecs: String*
+  ): Map[String, String] = {
+    val modelA = Model
+      .assembler()
+      .discoverModels()
+    smithySpecs.zipWithIndex.foreach { case (smithySpec, i) =>
+      modelA.addUnparsedModel(s"foo$i.smithy", smithySpec)
+    }
+    val model = modelA
+      .assemble()
+      .unwrap()
+    generateScalaCode(model, targetScalaVersion)
+  }
+
+  def generateScalaCode(model: Model): Map[String, String] =
+    generateScalaCode(
+      model,
+      smithy4s.codegen.BuildInfo.scalaBinaryVersion
+    )
+
+  def generateScalaCode(
+      model: Model,
+      targetScalaVersion: String
+  ): Map[String, String] = {
     val namespaces = CodegenImpl.filteredNamespaces(model, None, None)
     CodegenImpl
-      .generate(model, namespaces)
+      .generate(model, namespaces, targetScalaVersion)
       .map { case (_, result) =>
         s"${result.namespace}.${result.name}" -> result.content
       }
