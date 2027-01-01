@@ -5,7 +5,7 @@ title: Unions and sealed traits
 
 Smithy's `union` keyword allow to define a co-product, namely a piece of data that can take one form among a list of possibilities.
 
-This concept translates naturally to Scala sealed-traits (or Scala 3 enums), and `union` are therefore generated as such.
+This concept translates naturally to Scala sealed-traits, and `union` are therefore generated as such.
 
 ```smithy
 union MyUnion {
@@ -24,7 +24,7 @@ Translates to :
 ```scala
 sealed trait MyUnion
 object MyUnion {
-  case class ACase(a: Int) extends MyUnion
+  case class ICase(i: Int) extends MyUnion
   case class SCase(s: MyStructure) extends MyUnion
   case object UCase extends MyUnion
 }
@@ -100,7 +100,7 @@ The following instances of `Untagged`
 
 ```scala
 Untagged.FirstCase("smithy4s")
-Untagged.SecondCase(Two(42))
+Untagged.SecondCase(IntWrapper(Some(42)))
 ```
 
 are encoded as such :

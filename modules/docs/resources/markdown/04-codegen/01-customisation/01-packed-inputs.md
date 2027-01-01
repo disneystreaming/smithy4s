@@ -28,7 +28,7 @@ structure PackedInput {
 leads to something conceptually equivalent to :
 
 ```scala
-trait PackedInputServiceGen[F[_]] {
+trait PackedInputsServiceGen[F[_]] {
 
   def packedInputOperation(a: String, b: String): F[Unit]
 
@@ -39,7 +39,7 @@ It is however possible to annotate the service (or operation) definition with th
 
 For instance :
 
-```scala
+```smithy
 use smithy4s.meta#packedInputs
 
 @packedInputs
@@ -49,10 +49,10 @@ service PackedInputsService {
 }
 ```
 
-will produce the following Scala code
+will produce something conceptually equivalent to:
 
 ```scala
-trait PackedInputServiceGen[F[_]] {
+trait PackedInputsServiceGen[F[_]] {
 
   def packedInputOperation(input: PackedInput): F[Unit]
 

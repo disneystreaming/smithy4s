@@ -63,13 +63,15 @@ In our `build.sbt` file we will create a new project called `preprocessors` that
 ```scala
 lazy val preprocessors = (project in file("preprocessors"))
   .settings(
-    scalaVersion := "2.12.13", // 2.12 to match what SBT uses
+    scalaVersion := "2.12.20", // sbt 1 runs on Scala 2.12; on sbt 2, use the Scala 3 version sbt runs on (e.g. "3.8.4" for sbt 2.0.x)
     name := "preprocessors",
     libraryDependencies += "software.amazon.smithy" % "smithy-build" % smithy4s.codegen.BuildInfo.smithyVersion
   )
 ```
 
-### Mill
+The transformer is loaded into the build tool's own JVM, so it has to be compiled with a Scala version that is compatible with the one the build tool runs on: Scala 2.12 for sbt 1, Scala 2.13 for Mill 0.11.x / 0.12.x, and for sbt 2 and Mill 1.x, the same Scala 3 version as the build tool itself. Writing the transformer in Java avoids the question entirely.
+
+### Mill 0.11.x / 0.12.x
 
 ```scala
 import mill._
@@ -78,7 +80,20 @@ import scalalib._
 object preprocessors extends ScalaModule {
   def scalaVersion = "2.13.18" // 2.13 to match what Mill uses
   def ivyDeps = Agg(
-    s"software.amazon.smithy:smithy-build:${smithy4s.codegen.BuildInfo.smithyVersion}"
+    ivy"software.amazon.smithy:smithy-build:${smithy4s.codegen.BuildInfo.smithyVersion}"
+  )
+}
+```
+
+### Mill 1.x
+
+```scala
+import mill.*, mill.scalalib.*
+
+object preprocessors extends ScalaModule {
+  def scalaVersion = "3.7.4" // match the Scala 3 version your Mill 1.x runs on
+  def mvnDeps = Seq(
+    mvn"software.amazon.smithy:smithy-build:${smithy4s.codegen.BuildInfo.smithyVersion}"
   )
 }
 ```
@@ -153,21 +168,50 @@ lazy val app = project.in(file("app"))
   )
 ```
 
-### Mill
+On sbt 2, `packageBin` returns a `VirtualFileRef` rather than a `File`, so convert it first:
+
+```scala
+    Compile / smithy4sAllDependenciesAsJars += {
+      val jar = (preprocessors / Compile / packageBin).value
+      fileConverter.value.toPath(jar).toFile
+    }
+```
+
+### Mill 0.11.x / 0.12.x
 
 ```scala
 object app extends Smithy4sModule {
   // ...
 
-  def smithy4sModelTransformers = T {
+  override def smithy4sModelTransformers = T {
     List(
       // Must match the `getName` method implemented above
       "RemoveBeforeCodegenTransformation"
     )
   }
 
-  def smithy4sAllDependenciesAsJars = T {
-     preprocessors.jar() :: super.smithy4sAllDepencenciesAsJars()
+  override def smithy4sAllDependenciesAsJars = T {
+    super.smithy4sAllDependenciesAsJars() ++ Seq(preprocessors.jar())
+  }
+
+}
+```
+
+### Mill 1.x
+
+```scala
+object app extends ScalaModule with Smithy4sModule {
+  // ...
+
+  override def smithy4sModelTransformers = Task {
+    List(
+      // Must match the `getName` method implemented above
+      "RemoveBeforeCodegenTransformation"
+    )
+  }
+
+  override def smithy4sAllDependenciesAsJars = Task {
+    super.smithy4sAllDependenciesAsJars() ++ Seq(preprocessors.jar())
   }
 
 }
@@ -220,7 +264,7 @@ In case the directory and file structure above was hard to follow, here is a tre
 ### Mill
 
 ```
-├── build.sc
+├── build.sc // build.mill on Mill 1.x
 ├── app
 │   ├── src
 │   │   └── com

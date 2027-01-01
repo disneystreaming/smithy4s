@@ -212,18 +212,12 @@ and the `put` operation would look like :
 ```scala
 case class Put(input: PutRequest) extends KVStoreOp[PutRequest, PutError, PutResult, Nothing, Nothing]
 object Put extends Endpoint[KVStoreOp, PutRequest, PutError, PutResult, Nothing, Nothing] {
-  val input = PutRequest.input
-  val output = PutRequest.schema
-  val streamedInput = SteamingSchema.nothing
-  val streamedOutput = StreamingSchema.nothing
-  val errorable: Option[Errorable[PutResult]] = this
-  // ...
   val schema: OperationSchema[PutRequest, PutError, PutResult, Nothing, Nothing] =
     Schema.operation(ShapeId("namespace", "Put"))
       .withInput(PutRequest.schema)
       .withError(PutError.errorSchema)
       .withOutput(PutResult.schema)
-    def wrap(input: PutRequest) = Put(input)
+  def wrap(input: PutRequest) = Put(input)
 }
 ```
 
@@ -254,7 +248,7 @@ service KVStore {
   operations: [Get, Put]
 }
 
-@http(method: "GET", uri: "/resource/${key}, code: 200)
+@http(method: "GET", uri: "/resource/{key}", code: 200)
 operation Get {
   input: GetInput
   output: GetOutput
@@ -262,6 +256,7 @@ operation Get {
 
 structure GetInput {
   @httpLabel
+  @required
   key: String
 }
 
@@ -269,13 +264,14 @@ structure GetOutput {
   value: String
 }
 
-@http(method: "PUT", uri: "/resource/${key}, code: 200)
+@http(method: "PUT", uri: "/resource/{key}", code: 200)
 operation Put {
-
+  input: PutInput
 }
 
 structure PutInput {
   @httpLabel
+  @required
   key: String,
   @httpPayload
   value: String
@@ -292,16 +288,16 @@ Therefore, the `Service` abstraction needs to be enriched with the following met
 ```scala
 trait Service[Final[_[_, _, _, _, _]]] {
 
-  type Initial[_, _, _, _, _]
+  type Operation[I, E, O, SI, SO]
 
   // ...
 
   // useful for server-side
-  def endpoints: IndexedSeq[Endpoint[Initial, _, _, _, _, _]]
+  def endpoints: IndexedSeq[Endpoint[Operation, _, _, _, _, _]]
   // useful for client-side
 
   // provides the index of the endpoint associated to the operation
-  def ordinal[I, E, O, SI, SO](op: Initial[I, E, O, SI, SO]): Int
+  def ordinal[I, E, O, SI, SO](op: Operation[I, E, O, SI, SO]): Int
   // extracts the input value out of a reified operation
   def input[I, E, O, SI, SO](op: Operation[I, E, O, SI, SO]): I
 

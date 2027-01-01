@@ -60,7 +60,7 @@ sealed trait OrderType extends scala.Product with scala.Serializable
 case class InStoreOrder(id: OrderNumber, locationId: Option[String] = None) extends OrderType
 ```
 
-The `IsStoreOrder` class has now been updated to be rendered directly as a member of the `OrderType`
+The `InStoreOrder` class has now been updated to be rendered directly as a member of the `OrderType`
 sealed hierarchy instead of in its own file.
 
 #### Restrictions and Validation
@@ -130,8 +130,8 @@ trait HasLocation {
 ```
 
 ```scala
-sealed trait OrderType extends HasId scala.Product with scala.Serializable
-case class InStoreOrder(id: String, locationId: String) extends OrderType with HasLocation
+sealed trait OrderType extends HasId with scala.Product with scala.Serializable
+case class InStoreOrder(id: String, locationId: String, description: Option[String] = None) extends OrderType with HasLocation
 case class OnlineOrder(id: String, userId: String) extends OrderType
 ```
 
@@ -166,7 +166,7 @@ sealed trait OrderType extends scala.Product with scala.Serializable
 case class InStoreOrder(id: OrderNumber, locationId: Option[String] = None) extends OrderType
 ```
 
-The `IsStoreOrder` class has now been updated to be rendered directly as a member of the `OrderType`
+The `InStoreOrder` class has now been updated to be rendered directly as a member of the `OrderType`
 sealed hierarchy.
 
 *The `adtMember` trait can be applied to any structure as long as said structure is targeted by EXACTLY ONE union.*

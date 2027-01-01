@@ -129,7 +129,7 @@ use smithy4s.meta#refinement
 
 @trait(selector: "integer")
 @refinement(
-   targetType: "myapp.types.Natural"
+   targetType: "myapp.types.PositiveInt"
    providerImport: "myapp.types.providers._"
 )
 structure PageSizeFormat {}

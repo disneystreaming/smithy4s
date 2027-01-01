@@ -52,7 +52,7 @@ import mill._, mill.scalalib._
 object example extends ScalaModule with Smithy4sModule {
   def scalaVersion = "2.13.18"
   override def ivyDeps = Agg(
-    ivy"com.disneystreaming.smithy4s::smithy4s-core:${smithy4sVersion()}",
+    ivy"com.disneystreaming.smithy4s::smithy4s-http4s:${smithy4sVersion()}",
     ivy"com.disneystreaming.smithy4s::smithy4s-http4s-swagger:${smithy4sVersion()}",
     ivy"org.http4s::http4s-ember-server:@HTTP4S_VERSION@"
   )
