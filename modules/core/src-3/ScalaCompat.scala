@@ -23,4 +23,10 @@ private[smithy4s] trait ScalaCompat {
   private[smithy4s] def unsafeWrapArray[A](array: Array[A]): IndexedSeq[A] =
     ArraySeq.unsafeWrapArray(array)
 
+  // Insertion-ordered map builder with effectively constant-time inserts
+  // (`ListMap`'s builder is O(n) per insert, which is quadratic for large maps).
+  private[smithy4s] def orderedMapBuilder[K, V]
+      : scala.collection.mutable.Builder[(K, V), Map[K, V]] =
+    scala.collection.immutable.VectorMap.newBuilder[K, V]
+
 }

@@ -172,20 +172,38 @@ object Schema {
   def apply[A](implicit ev: Schema[A]): ev.type = ev
 
   final case class PrimitiveSchema[P](shapeId: ShapeId, hints: Hints, tag: Primitive[P]) extends Schema[P]
-  final case class CollectionSchema[C[_], A](shapeId: ShapeId, hints: Hints, tag: CollectionTag[C], member: Schema[A]) extends Schema[C[A]]
-  final case class MapSchema[C[_, _], K, V](shapeId: ShapeId, hints: Hints, tag: MapTag[C], key: Schema[K], value: Schema[V]) extends Schema[C[K, V]]
+  final case class CollectionSchema[C[_], A](shapeId: ShapeId, hints: Hints, tag: CollectionTag[C], member: Schema[A]) extends Schema[C[A]]{
+    // cached: schemas form DAGs with heavy sharing, so structural hashing is expensive
+    override lazy val hashCode: Int = scala.util.hashing.MurmurHash3.orderedHash(productIterator, productPrefix.hashCode)
+  }
+  final case class MapSchema[C[_, _], K, V](shapeId: ShapeId, hints: Hints, tag: MapTag[C], key: Schema[K], value: Schema[V]) extends Schema[C[K, V]]{
+    // cached: schemas form DAGs with heavy sharing, so structural hashing is expensive
+    override lazy val hashCode: Int = scala.util.hashing.MurmurHash3.orderedHash(productIterator, productPrefix.hashCode)
+  }
   final case class EnumerationSchema[E](shapeId: ShapeId, hints: Hints, tag: EnumTag[E], values: List[EnumValue[E]]) extends Schema[E]
-  final case class StructSchema[S](shapeId: ShapeId, hints: Hints, fields: Vector[Field[S, _]], make: IndexedSeq[Any] => S) extends Schema[S]
-  final case class UnionSchema[U](shapeId: ShapeId, hints: Hints, alternatives: Vector[Alt[U, _]], ordinal: U => Int) extends Schema[U]
+  final case class StructSchema[S](shapeId: ShapeId, hints: Hints, fields: Vector[Field[S, _]], make: IndexedSeq[Any] => S) extends Schema[S]{
+    // cached: schemas form DAGs with heavy sharing, so structural hashing is expensive
+    override lazy val hashCode: Int = scala.util.hashing.MurmurHash3.orderedHash(productIterator, productPrefix.hashCode)
+  }
+  final case class UnionSchema[U](shapeId: ShapeId, hints: Hints, alternatives: Vector[Alt[U, _]], ordinal: U => Int) extends Schema[U]{
+    // cached: schemas form DAGs with heavy sharing, so structural hashing is expensive
+    override lazy val hashCode: Int = scala.util.hashing.MurmurHash3.orderedHash(productIterator, productPrefix.hashCode)
+  }
   final case class OptionSchema[C[_], A](tag: OptionalTag[C], underlying: Schema[A]) extends Schema[C[A]]{
+    // cached: schemas form DAGs with heavy sharing, so structural hashing is expensive
+    override lazy val hashCode: Int = scala.util.hashing.MurmurHash3.orderedHash(productIterator, productPrefix.hashCode)
     def hints: Hints = underlying.hints
     def shapeId: ShapeId = underlying.shapeId
   }
   final case class BijectionSchema[A, B](underlying: Schema[A], bijection: Bijection[A, B]) extends Schema[B]{
+    // cached: schemas form DAGs with heavy sharing, so structural hashing is expensive
+    override lazy val hashCode: Int = scala.util.hashing.MurmurHash3.orderedHash(productIterator, productPrefix.hashCode)
     def shapeId = underlying.shapeId
     def hints = underlying.hints
   }
   final case class RefinementSchema[A, B](underlying: Schema[A], refinement: Refinement[A, B]) extends Schema[B]{
+    // cached: schemas form DAGs with heavy sharing, so structural hashing is expensive
+    override lazy val hashCode: Int = scala.util.hashing.MurmurHash3.orderedHash(productIterator, productPrefix.hashCode)
     def shapeId = underlying.shapeId
     def hints = underlying.hints
   }
