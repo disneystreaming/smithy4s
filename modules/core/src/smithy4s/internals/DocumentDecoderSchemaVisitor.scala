@@ -33,7 +33,6 @@ import smithy4s.schema._
 import java.util.Base64
 import java.util.UUID
 import java.{util => ju}
-import scala.collection.immutable.ListMap
 import alloy.Untagged
 import alloy.JsonUnknown
 import scala.collection.mutable.ListBuffer
@@ -233,7 +232,8 @@ class DocumentDecoderSchemaVisitor(
     maybeKeyDecoder match {
       case Some(keyDecoder) =>
         DocumentDecoder.instance("Map", "Object") { case (pp, DObject(map)) =>
-          val builder = ListMap.newBuilder[K, V]
+          val builder =
+            DocumentDecoderSchemaVisitor.compat.orderedMapBuilder[K, V]
           map.foreach { case (key, value) =>
             val decodedKey = keyDecoder(DString(key)).fold(
               { case DocumentKeyDecoder.DecodeError(expectedType) =>
@@ -660,4 +660,8 @@ class DocumentDecoderSchemaVisitor(
 
       def expected: String = expectedType
     }
+}
+
+private[internals] object DocumentDecoderSchemaVisitor {
+  private[internals] object compat extends smithy4s.ScalaCompat
 }
