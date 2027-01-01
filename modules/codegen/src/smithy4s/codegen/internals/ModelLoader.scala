@@ -29,6 +29,9 @@ import software.amazon.smithy.model.Model
 import software.amazon.smithy.model.loader.ModelAssembler
 import software.amazon.smithy.model.loader.ModelDiscovery
 import software.amazon.smithy.model.loader.ModelManifestException
+import software.amazon.smithy.model.validation.Severity
+import software.amazon.smithy.model.validation.ValidatedResult
+import software.amazon.smithy.model.validation.ValidationEvent
 
 import java.io.File
 import java.net.URLClassLoader
@@ -97,23 +100,21 @@ private[codegen] object ModelLoader {
     }
 
     // Loading the upstream model
-    val upstreamModel = Model
+    val upstreamModelResult = Model
       .assembler(validatorClassLoader)
       // disabling cache to support snapshot-driven experimentation
       .putProperty(ModelAssembler.DISABLE_JAR_CACHE, true)
       .addClasspathModels(currentClassLoader, discoverModels)
       .addImports(modelsInJars)
       .assemble()
-      .unwrap()
+    val upstreamModel = unwrapUpstreamModel(upstreamModelResult)
 
     val sanitisingModelBuilder = upstreamModel.toBuilder()
 
     // Appending all metadata that is not Smithy4s-specific, as well as relevant
     // Smithy4s-related metadata, into the resulting model.
     upstreamModel.getMetadata().asScala.foreach {
-      case (CodegenRecord.METADATA_KEY, _)          => ()
-      case ("smithy4sBincompatPreludeAdditions", _) => ()
-      case (k, _) if k.startsWith("smithy4s") =>
+      case (k, _) if isProjectLocalMetadataKey(k) =>
         sanitisingModelBuilder.removeMetadataProperty(k)
       case _ => ()
     }
@@ -150,6 +151,43 @@ private[codegen] object ModelLoader {
       .unwrap
 
     (validatorClassLoader, postTransformationModel)
+  }
+
+  private val MetadataConflictMessage =
+    "Metadata conflict for key `([^`]+)`\\. Defined in both .*".r
+
+  private[internals] def isProjectLocalMetadataKey(key: String): Boolean =
+    key.startsWith("smithy4s") &&
+      key != CodegenRecord.METADATA_KEY &&
+      key != "smithy4sBincompatPreludeAdditions"
+
+  private def isProjectLocalMetadataConflict(
+      event: ValidationEvent
+  ): Boolean =
+    event.getMessage() match {
+      case MetadataConflictMessage(key) => isProjectLocalMetadataKey(key)
+      case _                            => false
+    }
+
+  /** Upstream jars can contain project-local Smithy4s settings that were
+    * materialised when those projects were built. These settings are stripped
+    * before the consumer's own specifications are added, so they must not make
+    * otherwise valid library models incompatible with each other. Conflicts in
+    * metadata outside this project-local boundary still fail the assembly.
+    */
+  private def unwrapUpstreamModel(result: ValidatedResult[Model]): Model = {
+    val fatalEvents = result.getValidationEvents().asScala.filter { event =>
+      event.getSeverity() == Severity.ERROR ||
+      event.getSeverity() == Severity.DANGER
+    }
+
+    if (
+      fatalEvents.nonEmpty &&
+      fatalEvents.forall(isProjectLocalMetadataConflict) &&
+      result.getResult().isPresent()
+    ) {
+      result.getResult().get()
+    } else result.unwrap()
   }
 
   /** Drops from `jars` any artifact whose module is already present on the parent
